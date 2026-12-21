@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace GimboUpdater.Core.Util;
 
 /// <summary>Gimbo-Release-Signatur: ein Schlüssel (ECDSA P-256) für alle Gimbo-Apps, signiert wird „&lt;Paketname&gt;\n&lt;sha256 klein&gt;“.</summary>
-public static partial class Signature
+public static class Signature
 {
     /// <summary>Öffentlicher Schlüssel, derselbe wie in Gimbo Wall, Covery, Launcher und Viewer.</summary>
     public const string ReleasePublicKey =
@@ -28,10 +28,4 @@ public static partial class Signature
             return false;
         }
     }
-
-    /// <summary>Notizen ohne den unsichtbaren Signatur-Block (für die Anzeige).</summary>
-    public static string StripBlock(string? notes) => notes is null ? "" : Block().Replace(notes, "").Trim();
-
-    [GeneratedRegex(@"<!--\s*gimbo-signature.*?-->", RegexOptions.Singleline)]
-    private static partial Regex Block();
 }

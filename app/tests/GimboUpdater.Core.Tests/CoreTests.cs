@@ -64,10 +64,6 @@ public class SignatureTests
         var notes = $"Gimbo-Wall-Setup-v3.3.0.exe {sign("Gimbo-Wall-Setup-v3.3.0.exe", Sha)}";
         Assert.False(Signature.IsSigned(notes, "Gimbo-Wall-Setup-v3.3.0.exe", Sha));
     }
-
-    [Fact]
-    public void StripBlockRemovesSignature() =>
-        Assert.Equal("* Neu", Signature.StripBlock("* Neu\n\n<!-- gimbo-signature\nA b\n-->"));
 }
 
 public class ReleaseTests

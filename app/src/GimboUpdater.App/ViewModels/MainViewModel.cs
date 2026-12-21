@@ -186,13 +186,13 @@ public sealed partial class MainViewModel : ObservableObject
             if (!Running.Is(i.Info, i.Installed)) await InstallAsync(i, force: false, automatic: true);
         if (Settings.Mode == UpdateMode.Off || IsChecking) return;
         if (Settings.LastCheck is null || DateTime.Now - Settings.LastCheck.Value >= TimeSpan.FromHours(Settings.CheckHours))
-            await CheckAsync(manual: false);
+            await CheckAsync();
     }
 
     [RelayCommand]
-    private Task Check() => CheckAsync(manual: true);
+    private Task Check() => CheckAsync();
 
-    public async Task CheckAsync(bool manual)
+    public async Task CheckAsync()
     {
         if (IsChecking || _demo) return;
         IsChecking = true;

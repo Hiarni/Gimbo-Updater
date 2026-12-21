@@ -119,7 +119,7 @@ public partial class App : Application
     {
         await admin;
         // „Aus“: keine Suche von selbst, nur „Jetzt prüfen“
-        if (Vm.Settings.Mode != UpdateMode.Off) await Vm.CheckAsync(manual: false);
+        if (Vm.Settings.Mode != UpdateMode.Off) await Vm.CheckAsync();
     }
 
     private static int Try(Action a)
