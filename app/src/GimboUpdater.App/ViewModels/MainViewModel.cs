@@ -183,7 +183,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         // wartende Apps: geschlossen? dann jetzt installieren
         foreach (var i in Items.Where(i => i.State == ItemState.Waiting).ToList())
-            if (!Running.Is(i.Info, i.Installed) && (i.UserWait || Quiet(i))) await InstallAsync(i, force: false, automatic: true);
+        {
+            if (!i.UserWait && !Quiet(i)) i.Settle(); // ohne Admin-Aufgabe nicht von selbst mit UAC: zurück zum Klicken
+            else if (!Running.Is(i.Info, i.Installed) && (i.RetryAt is null || DateTime.Now >= i.RetryAt)) await InstallAsync(i, force: false, automatic: true);
+        }
         if (Settings.Mode == UpdateMode.Off || IsChecking) return;
         if (Settings.LastCheck is null || DateTime.Now - Settings.LastCheck.Value >= TimeSpan.FromHours(Settings.CheckHours))
             await CheckAsync();
@@ -292,34 +295,37 @@ public sealed partial class MainViewModel : ObservableObject
         await _installLock.WaitAsync();
         try
         {
+            // inzwischen schon erledigt (zweiter Klick, Zeitgeber)?
+            if (item.IsBusy) return;
+            if (Detector.Find(item.Info) is { } fresh && fresh.Version >= release.Version)
+            {
+                item.Installed = fresh;
+                item.Settle();
+                return;
+            }
             item.Error = null;
             item.RestartAfter = running && !item.Info.IsSelf;
             var viaTask = inst.PerMachine && AdminReady;
-            if (viaTask && item.Info.IsSelf)
-            {
-                RestartWhenInstalled(item.Info, release.VersionText);
-                try
-                {
-                    await ViaTaskAsync(item);
-                }
-                finally
-                {
-                    if (!(item.State == ItemState.Installing && item.Error is null)) StopWatcher();
-                }
-            }
-            else if (viaTask)
+            if (viaTask && running && !item.Info.IsSelf)
             {
                 // die Aufgabe (SYSTEM, andere Sitzung) erreicht die Fenster der App nicht: hier höflich schließen;
                 // will sie nicht (z. B. ungespeicherte Arbeit), wartet das Update, bis sie zu ist
-                if (running && !await Task.Run(() => Running.Close(item.Info, inst, TimeSpan.FromSeconds(15)))) item.State = ItemState.Waiting;
-                else await ViaTaskAsync(item);
+                item.State = ItemState.Installing;
+                item.ProgressText = L.T($"{item.Name} wird geschlossen …", $"closing {item.Name} …");
+                if (await Task.Run(() => Running.Close(item.Info, inst, TimeSpan.FromSeconds(15)))) await ViaTaskAsync(item);
+                else item.State = ItemState.Waiting;
             }
+            else if (viaTask) await ViaTaskAsync(item);
             else await DirectAsync(item, release, elevate: inst.PerMachine);
             // eigenes Update: das Setup ersetzt gleich dieses Programm. Über die Aufgabe beendet es sich selbst (das Setup als SYSTEM
             // erreicht es nicht), der Wächter startet danach die neue Fassung; per UAC schließt und startet das Setup es selbst.
             if (item.Info.IsSelf && item.State == ItemState.Installing && item.Error is null)
             {
-                if (viaTask) App.Quit();
+                if (viaTask)
+                {
+                    RestartWhenInstalled(item.Info, release.VersionText);
+                    App.Quit();
+                }
                 return;
             }
             item.Installed = Detector.Find(item.Info);
@@ -391,11 +397,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// neu starten. Das übernimmt ein kleiner Wächter außerhalb des Programmordners (das Setup beendet alles darin): sobald
     /// die neue Version eingetragen ist, startet er sie im Infobereich; nach 20 Minuten gibt er auf.
     /// </summary>
-    private static Process? _watcher;
-
     private static void RestartWhenInstalled(AppInfo self, string version)
     {
-        StopWatcher();
         if (Environment.ProcessPath is not { } exe) return;
         static string Q(string s) => "'" + s.Replace("'", "''") + "'";
         // klappt das Update nicht, startet nach 10 Minuten wieder die alte Fassung; nie eine zweite in derselben Sitzung
@@ -409,26 +412,12 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script }) psi.ArgumentList.Add(a);
         try
         {
-            _watcher = Process.Start(psi);
+            Process.Start(psi)?.Dispose();
         }
         catch (System.ComponentModel.Win32Exception)
         {
             // dann startet die neue Fassung erst mit der nächsten Anmeldung
         }
-    }
-
-    /// <summary>Wächter beenden, wenn das eigene Update gar nicht erst installiert wird (sonst startete er später eine zweite Instanz).</summary>
-    private static void StopWatcher()
-    {
-        try
-        {
-            if (_watcher is { HasExited: false }) _watcher.Kill();
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-        }
-        _watcher?.Dispose();
-        _watcher = null;
     }
 
     /// <summary>Mit der Admin-Aufgabe: Auftrag ablegen, Aufgabe starten, ihren Stand verfolgen.</summary>
@@ -444,10 +433,17 @@ public sealed partial class MainViewModel : ObservableObject
             throw new InvalidOperationException(L.T("Die Admin-Aufgabe ließ sich nicht starten. Unter Einstellungen neu einrichten.", "The admin task could not be started. Set it up again under Settings."));
         }
         var stop = DateTime.UtcNow.AddMinutes(30);
+        var acceptBy = DateTime.UtcNow.AddMinutes(3);
         while (DateTime.UtcNow < stop)
         {
             await Task.Delay(500);
-            if (!AdminBridge.ReadStatus().TryGetValue(item.Repo, out var s) || s.At < since) continue;
+            if (!AdminBridge.ReadStatus().TryGetValue(item.Repo, out var s) || s.At < since)
+            {
+                // nicht einmal angenommen: Aufgabe aus einer alten Einrichtung oder Ordner nicht gesichert
+                if (DateTime.UtcNow < acceptBy) continue;
+                item.Error = L.T("Die Admin-Aufgabe nimmt keine Aufträge an. Unter Einstellungen neu einrichten.", "The admin task does not accept requests. Set it up again under Settings.");
+                return;
+            }
             switch (s.Phase)
             {
                 case AdminPhase.Downloading:
@@ -460,6 +456,8 @@ public sealed partial class MainViewModel : ObservableObject
                     break;
                 case AdminPhase.Waiting:
                     item.State = ItemState.Waiting;
+                    // die Aufgabe sieht die App laufen, diese Oberfläche nicht: in einer anderen Sitzung. Nicht jede Minute fragen.
+                    if (!Running.Is(item.Info, item.Installed)) item.RetryAt = DateTime.Now.AddMinutes(30);
                     return;
                 case AdminPhase.Failed:
                     item.Error = s.Message;

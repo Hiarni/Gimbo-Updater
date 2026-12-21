@@ -30,6 +30,9 @@ public static class AdminRunner
             {
                 var requests = AdminBridge.TakeRequests();
                 if (requests.Count == 0) break;
+                // gleich bestätigen: die Oberfläche erkennt daran, dass die Aufgabe den Auftrag angenommen hat
+                foreach (var repo in requests.SelectMany(r => r.Apps).Distinct(StringComparer.OrdinalIgnoreCase))
+                    if (Catalog.Find(repo) is { } known) AdminBridge.WriteStatus(known.Repo, new AdminState { Phase = AdminPhase.Queued });
                 foreach (var repo in requests.SelectMany(r => r.Apps).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     if (Catalog.Find(repo) is not { } app) continue;
@@ -95,15 +98,17 @@ public static class AdminRunner
                 last = DateTime.UtcNow;
                 try { AdminBridge.WriteStatus(app.Repo, state); } catch (IOException) { }
             }), ct);
-            Set(AdminPhase.Installing);
             if (app.IsSelf)
             {
-                // nicht warten: das Setup ersetzt diese EXE. Neu starten kann es die Oberfläche als SYSTEM nicht (=2),
-                // das übernimmt der Wächter, den die Oberfläche vor dem Auftrag gestartet hat.
+                // nicht warten: das Setup ersetzt diese EXE. Neu starten kann es die Oberfläche als SYSTEM nicht (=2):
+                // „Installing“ erst, wenn es wirklich läuft, dann beendet sich die Oberfläche und ihr Wächter startet die neue Fassung
                 await Installer.VerifyAsync(release, setup, ct);
-                Process.Start(new ProcessStartInfo(setup, app.SilentArgs + " /SELFUPDATE=2") { UseShellExecute = false, CreateNoWindow = true });
+                using (Process.Start(new ProcessStartInfo(setup, app.SilentArgs + " /SELFUPDATE=2") { UseShellExecute = false, CreateNoWindow = true })
+                       ?? throw new InvalidOperationException("Setup did not start"))
+                    Set(AdminPhase.Installing);
                 return;
             }
+            Set(AdminPhase.Installing);
             var code = await Installer.RunSilentAsync(app, release, setup, ct);
             var now = Detector.Find(app);
             if (code == 0 && now is not null && now.Version >= release.Version) Set(AdminPhase.Done);

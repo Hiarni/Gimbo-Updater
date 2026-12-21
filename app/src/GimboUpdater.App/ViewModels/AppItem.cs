@@ -65,6 +65,9 @@ public sealed partial class AppItem : ObservableObject
     /// <summary>Wartet auf Wunsch des Benutzers (Klick), nicht nur automatisch: dann darf es danach auch mit UAC-Abfrage weitergehen.</summary>
     public bool UserWait { get; set; }
 
+    /// <summary>Die Aufgabe sieht die App laufen, die Oberfläche nicht (andere Sitzung): erst dann wieder fragen.</summary>
+    public DateTime? RetryAt { get; set; }
+
     public CancellationTokenSource? Cancel { get; set; }
 
     public bool IsInstalled => Installed is not null;
@@ -157,6 +160,11 @@ public sealed partial class AppItem : ObservableObject
     public void Settle(bool waiting = false)
     {
         if (IsBusy) return;
+        if (!waiting)
+        {
+            UserWait = false;
+            RetryAt = null;
+        }
         State = Installed is null ? ItemState.NotInstalled
             : HasUpdate ? (waiting ? ItemState.Waiting : ItemState.Update)
             : Release is not null ? ItemState.Current
