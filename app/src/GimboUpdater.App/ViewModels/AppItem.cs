@@ -88,7 +88,7 @@ public sealed partial class AppItem : ObservableObject
     {
         ItemState.NotInstalled => Info.Description + (Release is { } r ? " · " + r.VersionText : ""),
         ItemState.Downloading => ProgressText,
-        ItemState.Installing => L.T("wird installiert …", "installing …"),
+        ItemState.Installing => ProgressText is { Length: > 0 } p ? p : L.T("wird installiert …", "installing …"),
         ItemState.Failed => (ShowArrow ? " · " : "") + Error,
         ItemState.Waiting => " · " + L.T("läuft gerade, wird nach dem Schließen installiert", "running, installs once it is closed"),
         ItemState.Update => " · " + Installer.SizeText(Release!.Size) + (Release.Signed ? L.T(" · signiert", " · signed") : L.T(" · nicht signiert", " · not signed")),
@@ -157,9 +157,10 @@ public sealed partial class AppItem : ObservableObject
     }
 
     /// <summary>Zustand aus Installiert und Release ableiten (nicht während einer Arbeit).</summary>
-    public void Settle(bool waiting = false)
+    /// <param name="done">Die Installation ist vorbei: auch aus „wird geladen/installiert“ heraus neu einordnen.</param>
+    public void Settle(bool waiting = false, bool done = false)
     {
-        if (IsBusy) return;
+        if (IsBusy && !done) return;
         if (!waiting)
         {
             UserWait = false;

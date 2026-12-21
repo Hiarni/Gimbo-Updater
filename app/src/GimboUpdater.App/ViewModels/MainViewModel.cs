@@ -36,10 +36,25 @@ public sealed partial class MainViewModel : ObservableObject
         Self = Items.First(i => i.Info.IsSelf);
         if (!demo)
         {
-            _timer.Tick += async (_, _) => await TickAsync();
+            _timer.Tick += async (_, _) =>
+            {
+                // nicht überlappen: hängt eine Installation, stapeln sich sonst jede Minute neue Aufträge dahinter
+                if (_ticking) return;
+                _ticking = true;
+                try
+                {
+                    await TickAsync();
+                }
+                finally
+                {
+                    _ticking = false;
+                }
+            };
             _timer.Start();
         }
     }
+
+    private bool _ticking;
 
     public AppSettings Settings { get; }
     public List<AppItem> Items { get; }
@@ -289,6 +304,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             item.State = ItemState.Waiting;
             item.UserWait = userWait;
+            item.RetryAt = null; // läuft hier: nach dem Schließen gleich, nicht erst nach der Pause für fremde Sitzungen
             Regroup();
             return;
         }
@@ -296,7 +312,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             // inzwischen schon erledigt (zweiter Klick, Zeitgeber)?
-            if (item.IsBusy) return;
+            if (item.IsBusy || automatic && item.RetryAt > DateTime.Now) return;
             if (Detector.Find(item.Info) is { } fresh && fresh.Version >= release.Version)
             {
                 item.Installed = fresh;
@@ -313,7 +329,11 @@ public sealed partial class MainViewModel : ObservableObject
                 item.State = ItemState.Installing;
                 item.ProgressText = L.T($"{item.Name} wird geschlossen …", $"closing {item.Name} …");
                 if (await Task.Run(() => Running.Close(item.Info, inst, TimeSpan.FromSeconds(15)))) await ViaTaskAsync(item);
-                else item.State = ItemState.Waiting;
+                else
+                {
+                    item.State = ItemState.Waiting;
+                    item.RetryAt = null;
+                }
             }
             else if (viaTask) await ViaTaskAsync(item);
             else await DirectAsync(item, release, elevate: inst.PerMachine);
@@ -333,7 +353,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (ok)
             {
                 if (item.RestartAfter) item.OpenCommand.Execute(null);
-                item.Settle();
+                item.Settle(done: true);
             }
             else if (item.State != ItemState.Waiting)
             {
@@ -375,6 +395,7 @@ public sealed partial class MainViewModel : ObservableObject
         var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
             new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
         item.Cancel = null;
+        item.ProgressText = "";
         item.State = ItemState.Installing;
         if (elevate)
         {
@@ -423,7 +444,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Mit der Admin-Aufgabe: Auftrag ablegen, Aufgabe starten, ihren Stand verfolgen.</summary>
     private async Task ViaTaskAsync(AppItem item)
     {
-        var since = DateTime.UtcNow.AddSeconds(-1);
+        var since = DateTime.UtcNow;
         item.State = ItemState.Downloading;
         item.ProgressText = L.T("wartet auf die Admin-Aufgabe …", "waiting for the admin task …");
         AdminBridge.Request(new AdminRequest { Apps = [item.Repo] });
@@ -451,6 +472,7 @@ public sealed partial class MainViewModel : ObservableObject
                     SetProgress(item, s.Done, s.Total);
                     break;
                 case AdminPhase.Installing:
+                    item.ProgressText = "";
                     item.State = ItemState.Installing;
                     if (item.Info.IsSelf) return; // das Setup beendet dieses Programm gleich
                     break;
@@ -490,14 +512,15 @@ public sealed partial class MainViewModel : ObservableObject
             var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
                 new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
             item.Cancel = null;
+            item.ProgressText = "";
             item.State = ItemState.Installing;
             await Installer.RunInteractiveAsync(release, setup);
             item.Installed = Detector.Find(item.Info);
-            item.Settle();
+            item.Settle(done: true);
         }
         catch (OperationCanceledException)
         {
-            item.Settle();
+            item.Settle(done: true);
         }
         catch (Exception ex)
         {
