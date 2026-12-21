@@ -92,6 +92,8 @@ Type: filesandordirs; Name: "{app}\downloads"
 Type: files; Name: "{app}\status.json*"
 Type: files; Name: "{app}\task-*.xml"
 Type: filesandordirs; Name: "{commonappdata}\{#AppName}"
+; Reste von Ordnern, die das Einrichten beiseitegeschoben hat (die Aufgabe löscht fremde Bäume nicht rekursiv)
+Type: filesandordirs; Name: "{commonappdata}\{#AppName}.alt-*"
 
 [Code]
 function IsSelfUpdate: Boolean;

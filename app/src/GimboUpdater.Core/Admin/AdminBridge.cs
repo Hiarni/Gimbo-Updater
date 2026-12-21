@@ -124,6 +124,24 @@ public static class AdminBridge
         }
     }
 
+    /// <summary>Hält nur die laufende Admin-Aufgabe; so sieht die Oberfläche, ob sie gerade an etwas arbeitet.</summary>
+    public const string MutexName = @"Global\GimboUpdater.Admin";
+
+    /// <summary>Läuft die Admin-Aufgabe gerade (in irgendeiner Sitzung)?</summary>
+    public static bool TaskRunning()
+    {
+        try
+        {
+            if (!Mutex.TryOpenExisting(MutexName, out var m)) return false;
+            m.Dispose();
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true; // gehört SYSTEM: es gibt ihn, also läuft sie
+        }
+    }
+
     private static bool IsPlainDir(string dir)
     {
         try

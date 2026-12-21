@@ -12,7 +12,7 @@ public static class AdminRunner
 {
     public static async Task<int> RunAsync(string version, CancellationToken ct = default)
     {
-        using var mutex = new Mutex(false, @"Global\GimboUpdater.Admin");
+        using var mutex = new Mutex(false, AdminBridge.MutexName);
         try
         {
             if (!mutex.WaitOne(TimeSpan.FromMinutes(30))) return 2;

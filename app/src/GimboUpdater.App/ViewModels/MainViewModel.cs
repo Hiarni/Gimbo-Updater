@@ -466,6 +466,12 @@ public sealed partial class MainViewModel : ObservableObject
                 if (status.Values.Where(x => x.At >= since).Select(x => x.At).DefaultIfEmpty().Max() is var last && last > since)
                     acceptBy = new[] { acceptBy, last.AddMinutes(3) }.Max();
                 if (DateTime.UtcNow < acceptBy) continue;
+                // läuft sie, steckt sie in einem langen Setup für jemand anderen: dann kommt der Auftrag danach dran
+                if (await Task.Run(AdminBridge.TaskRunning))
+                {
+                    acceptBy = DateTime.UtcNow.AddMinutes(1);
+                    continue;
+                }
                 // nicht einmal angenommen: Aufgabe aus einer alten Einrichtung oder Ordner nicht gesichert. Knopf zum Einrichten zeigen.
                 AdminReady = false;
                 item.Error = L.T("Die Admin-Aufgabe nimmt keine Aufträge an. Unter Einstellungen neu einrichten.", "The admin task does not accept requests. Set it up again under Settings.");

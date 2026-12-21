@@ -338,6 +338,15 @@ public class AdminTests
     }
 
     [Fact]
+    public void TaskRunningSeesTheAdminMutex()
+    {
+        Assert.False(AdminBridge.TaskRunning());
+        using (new Mutex(true, AdminBridge.MutexName))
+            Assert.True(AdminBridge.TaskRunning());
+        Assert.False(AdminBridge.TaskRunning());
+    }
+
+    [Fact]
     public void TakeRequestsIgnoresJunction()
     {
         var root = TempDir();
