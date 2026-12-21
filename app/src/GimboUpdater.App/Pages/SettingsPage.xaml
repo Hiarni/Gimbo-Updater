@@ -185,7 +185,7 @@
                                 <DockPanel Margin="0,4,0,0">
                                     <TextBlock Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="10" Margin="0,0,8,0" />
                                     <TextBlock Text="{Binding LatestChange.Version}" FontWeight="Bold" FontSize="12.5" Margin="0,0,10,0" />
-                                    <TextBlock Text="{Binding LatestChange.Points[0]}" Style="{StaticResource Sub}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding LatestPreview}" Style="{StaticResource Sub}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
                                 <Button Style="{StaticResource Link}" Content="{Binding AllChangesText}" Click="OnAllChanges" HorizontalAlignment="Left" Margin="-4,6,0,0" />
                             </StackPanel>

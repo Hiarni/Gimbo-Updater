@@ -726,6 +726,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     public IReadOnlyList<Changelog.Entry> Changes { get; } = Changelog.Load(L.German);
     public Changelog.Entry? LatestChange => Changes.FirstOrDefault();
+
+    /// <summary>Vorschau der neuesten Version; hat sie nur Fehlerbehebungen, die erste davon (wie im Fenster „Was ist neu“).</summary>
+    public string LatestPreview => LatestChange is { } e ? e.Points.FirstOrDefault() ?? e.Fixes.FirstOrDefault() ?? "" : "";
     public string AllChangesText => Changes.Count == 1 ? L.T("Alle Neuerungen anzeigen …", "Show everything new …")
         : L.T($"Alle {Changes.Count} Versionen anzeigen …", $"Show all {Changes.Count} versions …");
 
