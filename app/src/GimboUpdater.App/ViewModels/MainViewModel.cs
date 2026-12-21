@@ -686,7 +686,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _adminReady;
 
     /// <summary>Nur die installierte Fassung: die Aufgabe schreibt ihren Stand in deren Ordner, eine andere Kopie sähe ihn nie.</summary>
-    public bool AdminPossible => _demo || (Environment.ProcessPath is { } exe && AdminBridge.ExeIsProtected(exe)
+    public bool AdminPossible => _demo || (!Program.Portable && Environment.ProcessPath is { } exe && AdminBridge.ExeIsProtected(exe)
                                            && Self.Installed?.Folder is { Length: > 0 } dir
                                            && string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetDirectoryName(Path.GetFullPath(exe)), StringComparison.OrdinalIgnoreCase));
 

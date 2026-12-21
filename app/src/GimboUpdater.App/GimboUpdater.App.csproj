@@ -24,6 +24,14 @@
     <NoWarn>$(NoWarn);WFO0003;WPF0001</NoWarn>
   </PropertyGroup>
 
+  <!-- Eigener Einstieg (Program.cs); die portable Fassung (DLLs selbst entpackt) bekommt PORTABLE und lehnt die Admin-Aufgabe ab -->
+  <PropertyGroup>
+    <StartupObject>GimboUpdater.App.Program</StartupObject>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(IncludeNativeLibrariesForSelfExtract)' == 'true'">
+    <DefineConstants>$(DefineConstants);PORTABLE</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Using Include="System.IO" />
     <Using Remove="System.Windows.Forms" />

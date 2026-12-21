@@ -92,6 +92,9 @@ jobs:
           Copy-Item 'LICENSE' 'publish-setup\LICENSE.txt'
           $extra = @(Get-ChildItem 'publish' -File | Where-Object { $_.Name -notin 'Gimbo Updater.exe', 'LICENSE.txt' })
           if ($extra.Count -gt 0) { throw "Portable Fassung ist keine einzelne EXE, daneben liegen: $($extra.Name -join ', ')" }
+          # die portable Fassung muss die Admin-Aufgabe ablehnen, bevor WPF seine entpackten DLLs lädt (Exitcode 2)
+          $p = Start-Process 'publish\Gimbo Updater.exe' -ArgumentList '--admin-run' -Wait -PassThru
+          if ($p.ExitCode -ne 2) { throw "Portable Fassung lehnt --admin-run nicht ab (Exitcode $($p.ExitCode))" }
           Compress-Archive -Path 'publish\Gimbo Updater.exe', 'publish\LICENSE.txt' -DestinationPath 'Gimbo-Updater.zip' -CompressionLevel Optimal
           Get-Item 'publish\Gimbo Updater.exe', 'Gimbo-Updater.zip' | Format-Table Name, Length
 
