@@ -252,6 +252,67 @@ public class AdminTests
         System.Xml.Linq.XDocument.Parse(xml.TrimStart());
     }
 
+    private static string TempDir()
+    {
+        var d = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(d);
+        return d;
+    }
+
+    [Fact]
+    public void TakeRequestsReadsGoodFilesAndDeletesAll()
+    {
+        var root = TempDir();
+        var dir = Path.Combine(root, "requests");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "1.json"), """{ "Apps": ["Gimbo-Wall"], "Force": true }""");
+            File.WriteAllText(Path.Combine(dir, "2.json"), "{ kaputt");
+            File.WriteAllText(Path.Combine(dir, "3.json"), """{ "Apps": [" """ + new string('x', 5000) + """ "] }""");
+            File.WriteAllText(Path.Combine(dir, "4.txt"), "bleibt");
+
+            var list = AdminBridge.TakeRequests(dir);
+
+            var r = Assert.Single(list);
+            Assert.Equal(["Gimbo-Wall"], r.Apps);
+            Assert.True(r.Force);
+            Assert.Equal(["4.txt"], Directory.GetFiles(dir).Select(Path.GetFileName));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void TakeRequestsIgnoresJunction()
+    {
+        var root = TempDir();
+        var target = Path.Combine(root, "fremd");
+        var link = Path.Combine(root, "requests");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(Path.Combine(target, "wichtig.json"), """{ "Apps": ["Gimbo-Wall"] }""");
+        try
+        {
+            using (var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+                   { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!)
+            {
+                p.StandardOutput.ReadToEnd();
+                p.WaitForExit();
+            }
+            Assert.True(new DirectoryInfo(link).Attributes.HasFlag(FileAttributes.ReparsePoint));
+
+            Assert.Empty(AdminBridge.TakeRequests(link));
+            Assert.True(File.Exists(Path.Combine(target, "wichtig.json")));
+        }
+        finally
+        {
+            if (Directory.Exists(link)) Directory.Delete(link);
+            Directory.Delete(root, true);
+        }
+    }
+
     [Fact]
     public void OnlyProgramFilesIsProtected()
     {

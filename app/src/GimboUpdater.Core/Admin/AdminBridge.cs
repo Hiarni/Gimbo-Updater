@@ -76,11 +76,17 @@ public static class AdminBridge
     }
 
     /// <summary>Holt alle Aufträge und löscht sie; kaputte Dateien zählen nicht.</summary>
-    public static List<AdminRequest> TakeRequests()
+    public static List<AdminRequest> TakeRequests() => TakeRequests(RequestDir);
+
+    /// <summary>
+    /// Benutzer dürfen den Auftragsordner löschen und neu anlegen, auch als Verknüpfung auf einen fremden Ordner.
+    /// Die Aufgabe läuft mit Adminrechten: ist der Ordner (oder DataDir) eine Verknüpfung, liest und löscht sie dort nichts.
+    /// </summary>
+    internal static List<AdminRequest> TakeRequests(string dir)
     {
         var list = new List<AdminRequest>();
-        if (!Directory.Exists(RequestDir)) return list;
-        foreach (var f in Directory.GetFiles(RequestDir, "*.json").Order(StringComparer.Ordinal))
+        if (!IsPlainDir(dir) || !IsPlainDir(Path.GetDirectoryName(dir)!)) return list;
+        foreach (var f in Directory.GetFiles(dir, "*.json").Order(StringComparer.Ordinal))
         {
             try
             {
@@ -92,6 +98,19 @@ public static class AdminBridge
             try { File.Delete(f); } catch { }
         }
         return list;
+    }
+
+    private static bool IsPlainDir(string dir)
+    {
+        try
+        {
+            var info = new DirectoryInfo(dir);
+            return info.Exists && !info.Attributes.HasFlag(FileAttributes.ReparsePoint);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public static Dictionary<string, AdminState> ReadStatus()
