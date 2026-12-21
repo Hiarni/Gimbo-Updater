@@ -56,6 +56,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool _ticking;
 
+    /// <summary>GitHub-Limit: erst ab dieser Zeit wieder von selbst prüfen.</summary>
+    private DateTimeOffset? _limitUntil;
+
     public AppSettings Settings { get; }
     public List<AppItem> Items { get; }
     public AppItem Self { get; }
@@ -202,7 +205,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (!i.UserWait && !Quiet(i)) i.Settle(); // ohne Admin-Aufgabe nicht von selbst mit UAC: zurück zum Klicken
             else if (!Running.Is(i.Info, i.Installed) && (i.RetryAt is null || DateTime.Now >= i.RetryAt)) await InstallAsync(i, force: false, automatic: true);
         }
-        if (Settings.Mode == UpdateMode.Off || IsChecking) return;
+        if (Settings.Mode == UpdateMode.Off || IsChecking || _limitUntil > DateTimeOffset.Now) return;
         if (Settings.LastCheck is null || DateTime.Now - Settings.LastCheck.Value >= TimeSpan.FromHours(Settings.CheckHours))
             await CheckAsync();
     }
@@ -231,6 +234,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 catch (ReleaseException ex) when (ex.Kind == ReleaseError.RateLimit)
                 {
+                    _limitUntil = ex.RetryAt; // vorher nicht jede Minute neu fragen
                     limit = ex.RetryAt is { } at ? L.T($"GitHub-Limit, wieder ab {at.ToLocalTime():HH:mm}", $"GitHub limit, again from {at.ToLocalTime():HH:mm}") : L.T("GitHub-Limit erreicht", "GitHub limit reached");
                     break;
                 }
@@ -242,9 +246,14 @@ public sealed partial class MainViewModel : ObservableObject
                 if (!i.IsBusy) i.Settle(i.State == ItemState.Waiting);
             }
             CheckError = limit ?? (offline > 0 && offline == targets.Count ? L.T("keine Verbindung zu GitHub", "no connection to GitHub") : null);
-            if (CheckError is null) Settings.LastCheck = DateTime.Now;
-            _store.SaveCache(_client.Cache);
-            Save();
+            // offline oder im Limit: der Zeitgeber versucht es in einer Minute wieder, gespeichert wird erst bei Erfolg
+            if (CheckError is null)
+            {
+                _limitUntil = null;
+                Settings.LastCheck = DateTime.Now;
+                _store.SaveCache(_client.Cache);
+                Save();
+            }
         }
         finally
         {
