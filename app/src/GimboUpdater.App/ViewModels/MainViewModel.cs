@@ -610,7 +610,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AdminText))]
     private bool _adminReady;
 
-    public bool AdminPossible => _demo || (Environment.ProcessPath is { } exe && AdminBridge.ExeIsProtected(exe));
+    /// <summary>Nur die installierte Fassung: die Aufgabe schreibt ihren Stand in deren Ordner, eine andere Kopie sähe ihn nie.</summary>
+    public bool AdminPossible => _demo || (Environment.ProcessPath is { } exe && AdminBridge.ExeIsProtected(exe)
+                                           && Self.Installed?.Folder is { Length: > 0 } dir
+                                           && string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetDirectoryName(Path.GetFullPath(exe)), StringComparison.OrdinalIgnoreCase));
 
     public string AdminText => AdminReady
         ? L.T("eingerichtet · Apps unter „Programme“ ohne Nachfrage aktualisieren", "set up · update apps under “Program Files” without asking")
@@ -625,7 +628,7 @@ public sealed partial class MainViewModel : ObservableObject
             AdminReady = true;
             return;
         }
-        AdminReady = await Task.Run(AdminBridge.IsRegistered);
+        AdminReady = AdminPossible && await Task.Run(AdminBridge.IsRegistered);
     }
 
     [RelayCommand]
