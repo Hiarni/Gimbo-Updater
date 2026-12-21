@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.0.1
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Ohne Admin-Aufgabe lässt sich das geprüfte Setup während der UAC-Abfrage nicht mehr austauschen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein hängendes Setup mit UAC-Abfrage hält die Updates nicht mehr an, nach 15 Minuten gilt es als Fehler |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ohne Netz oder im GitHub-Limit schreibt der Updater nicht mehr jede Minute seine Dateien neu und wartet das Limit ab |
+
+</details>
+
 ## 1.0.0
 
 - Findet alle installierten Gimbo-Apps für Windows und zeigt neue Versionen mit „Was ist neu“

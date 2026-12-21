@@ -72,7 +72,7 @@ internal static class Screenshots
         Set("Gimbo-Wall", "3.2.1", "3.2.1", 0, true);
         Set("Gimbo-Defragger", "3.0.4", "3.0.4", 0, true);
         Set("Gimbo-Air", "1.2.0", "1.2.0", 0, false);
-        Set("Gimbo-Updater", "1.0.0", "1.0.0", 0, true);
+        Set("Gimbo-Updater", "1.0.1", "1.0.1", 0, true);
         Set("Gimbo-Covery", null, "1.0.2", 0, true);
         Set("Gimbo-Bench", null, "1.3.0", 0, false);
         Set("Gimbo-Audioman", null, "1.0.1", 0, false);

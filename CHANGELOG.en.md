@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.0.1
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Without the admin task, the verified setup can no longer be swapped while the UAC prompt is open |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A hanging setup with a UAC prompt no longer stops updates, after 15 minutes it counts as an error |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Without a connection or at the GitHub limit the updater no longer rewrites its files every minute and waits for the limit to reset |
+
+</details>
+
 ## 1.0.0
 
 - Finds every installed Gimbo app for Windows and shows new versions with “What's new”
