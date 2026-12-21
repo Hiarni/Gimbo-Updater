@@ -12,6 +12,19 @@
 
 </div>
 
+## 1.0.2
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Portable-14B8A6?style=flat-square" alt="Portable"></picture> | The portable ZIP now contains a single EXE, no DLLs next to it |
+
+</details>
+
 ## 1.0.1
 
 <details>
