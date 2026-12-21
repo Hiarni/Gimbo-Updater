@@ -38,7 +38,8 @@ public sealed class AdminRequest
 
 /// <summary>
 /// Weg zu den Admin-Apps ohne UAC-Abfrage: eine Windows-Aufgabe „mit höchsten Rechten“ für diesen Benutzer, die die Oberfläche
-/// starten darf. Aufträge liegen unter %ProgramData%\Gimbo Updater\requests, den Stand schreibt die Aufgabe nach status.json.
+/// starten darf. Aufträge liegen unter %ProgramData%\Gimbo Updater\requests, den Stand schreibt die Aufgabe nach status.json
+/// im Programmordner: in ProgramData dürfen Benutzer Dateien anlegen, auch Verknüpfungen, auf die die Aufgabe sonst schreiben würde.
 /// </summary>
 public static class AdminBridge
 {
@@ -49,7 +50,7 @@ public static class AdminBridge
 
     public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Gimbo Updater");
     public static string RequestDir => Path.Combine(DataDir, "requests");
-    public static string StatusFile => Path.Combine(DataDir, "status.json");
+    public static string StatusFile => Path.Combine(AppContext.BaseDirectory, "status.json");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
@@ -138,7 +139,6 @@ public static class AdminBridge
             all[repo] = state;
             // alte Einträge (über einen Tag) fallen weg
             foreach (var k in all.Where(kv => kv.Value.At < DateTime.UtcNow.AddDays(-1)).Select(kv => kv.Key).ToList()) all.Remove(k);
-            Directory.CreateDirectory(DataDir);
             var tmp = StatusFile + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(all, Json));
             File.Move(tmp, StatusFile, true);
@@ -151,7 +151,8 @@ public static class AdminBridge
         if (!ExeIsProtected(exe)) throw new SecurityException("Gimbo Updater must be installed under Program Files to register the admin task.");
         Directory.CreateDirectory(RequestDir);
         var xml = TaskXml(exe, user);
-        var file = Path.Combine(Path.GetTempPath(), $"gimbo-updater-task-{Guid.NewGuid():N}.xml");
+        // nicht in TEMP: dort könnte ein Programm des Benutzers die Datei tauschen, bevor schtasks sie liest
+        var file = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exe))!, $"task-{Guid.NewGuid():N}.xml");
         File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
         try
         {

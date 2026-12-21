@@ -310,6 +310,10 @@ public class AdminTests
     }
 
     [Fact]
+    public void StatusLivesInTheProgramFolder() =>
+        Assert.Equal(Path.Combine(AppContext.BaseDirectory, "status.json"), AdminBridge.StatusFile);
+
+    [Fact]
     public void OnlyProgramFilesIsProtected()
     {
         Assert.True(AdminBridge.ExeIsProtected(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Gimbo Updater", "Gimbo Updater.exe")));

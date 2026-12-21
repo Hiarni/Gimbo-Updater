@@ -94,6 +94,8 @@ Filename: "{app}\{#AppExe}"; Parameters: "--unregister-task"; Flags: runhidden w
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\downloads"
+Type: files; Name: "{app}\status.json*"
+Type: files; Name: "{app}\task-*.xml"
 Type: filesandordirs; Name: "{commonappdata}\{#AppName}"
 
 [Code]
