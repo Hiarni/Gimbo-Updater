@@ -40,10 +40,14 @@ public static class MachineProxy
         var host = pick.Contains('=') ? pick[(pick.IndexOf('=') + 1)..] : pick;
         if (!Uri.TryCreate(host.Contains("://") ? host : "http://" + host, UriKind.Absolute, out var uri)) return null;
         var list = (bypass ?? "").Split([';', ' '], StringSplitOptions.RemoveEmptyEntries);
+        // WebProxy vergleicht mit „https://host“ (samt Schema, mit Port): Muster entsprechend weiten
         return new WebProxy(uri)
         {
             BypassProxyOnLocal = list.Any(b => b.Equals("<local>", StringComparison.OrdinalIgnoreCase)),
-            BypassList = list.Where(b => !b.StartsWith('<')).Select(b => "^" + System.Text.RegularExpressions.Regex.Escape(b).Replace(@"\*", ".*") + "$").ToArray(),
+            BypassList = list.Where(b => !b.StartsWith('<'))
+                .Select(b => "^(?:[a-z]+://)?" + System.Text.RegularExpressions.Regex.Escape(b).Replace(@"\*", ".*") + "(?::\\d+)?$").ToArray(),
+            // Proxy mit Anmeldung (NTLM/Kerberos): das Computerkonto, nur gegenüber dem Proxy
+            UseDefaultCredentials = true,
         };
     }
 

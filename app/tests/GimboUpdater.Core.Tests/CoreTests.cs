@@ -447,10 +447,13 @@ public class ProxyTests
     [Fact]
     public void BypassListAndLocal()
     {
-        var p = MachineProxy.Create("p:8080", "<local>;*.intern.at")!;
+        var p = MachineProxy.Create("p:8080", "<local>;*.intern.at;github.com;10.*")!;
         Assert.True(p.BypassProxyOnLocal);
         Assert.True(p.IsBypassed(new Uri("https://server.intern.at/")));
+        Assert.True(p.IsBypassed(new Uri("https://github.com/")));
+        Assert.True(p.IsBypassed(new Uri("http://10.0.0.5:8080/")));
         Assert.False(p.IsBypassed(new Uri("https://api.github.com/")));
+        Assert.False(p.IsBypassed(new Uri("https://github.com.evil.example/")));
     }
 
     [Fact]
