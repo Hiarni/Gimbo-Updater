@@ -277,7 +277,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Seitenleiste: Symbol, Text, Zahl; gewählt mit Fläche und Verlaufsstrich links -->
+        <!-- Seitenleiste (nur Symbole): gewählt mit Fläche und Verlaufsstrich links -->
         <Style x:Key="NavItem" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
             <Setter Property="Margin" Value="8,0,8,2" />
@@ -287,8 +287,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Grid>
-                            <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="12,9">
-                                <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" />
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="0,10">
+                                <ContentPresenter HorizontalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                             </Border>
                             <Rectangle x:Name="Bar" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left"
                                        Fill="{StaticResource UpdGradient}" Visibility="Hidden" />

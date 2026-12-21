@@ -616,7 +616,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public IReadOnlyList<Changelog.Entry> Changes { get; } = Changelog.Load(L.German);
     public Changelog.Entry? LatestChange => Changes.FirstOrDefault();
-    public string AllChangesText => L.T($"Alle {Changes.Count} Versionen anzeigen …", $"Show all {Changes.Count} versions …");
+    public string AllChangesText => Changes.Count == 1 ? L.T("Alle Neuerungen anzeigen …", "Show everything new …")
+        : L.T($"Alle {Changes.Count} Versionen anzeigen …", $"Show all {Changes.Count} versions …");
 
     public void Save()
     {
