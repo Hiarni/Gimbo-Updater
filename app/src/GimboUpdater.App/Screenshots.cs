@@ -79,6 +79,7 @@ internal static class Screenshots
         Set("Gimbo-Locker", null, "1.1.0", 0, true);
         Set("Gimbo-Stats", null, "2.4.0", 0, false);
         Set("GUI-for-IPBan", null, "1.5.0", 0, true);
+        Set("Materialmanager", null, "0.3.1", 0, false);
 
         // eine App wartet, weil sie gerade läuft
         vm.Items.First(i => i.Repo == "Gimbo-Viewer").State = ItemState.Waiting;

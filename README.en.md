@@ -52,7 +52,7 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 
 ## Which apps
 
-Gimbo Backup, Gimbo Converter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI for IPBan and Gimbo Updater itself.
+Gimbo Backup, Gimbo Converter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI for IPBan, Materialmanager and Gimbo Updater itself.
 They are found through their setup's entry in Windows. Gimbo Updater does not see an app that was only unpacked from a portable ZIP.
 
 ## Apps under “Program Files”

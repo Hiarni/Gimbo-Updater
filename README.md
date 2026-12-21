@@ -52,7 +52,7 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 
 ## Welche Apps
 
-Gimbo Backup, Gimbo Konverter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI für IPBan und Gimbo Updater selbst.
+Gimbo Backup, Gimbo Konverter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI für IPBan, Materialmanager und Gimbo Updater selbst.
 Erkannt wird über den Eintrag des Setups in Windows. Eine portabel entpackte App ohne Setup sieht Gimbo Updater nicht.
 
 ## Apps unter „Programme“

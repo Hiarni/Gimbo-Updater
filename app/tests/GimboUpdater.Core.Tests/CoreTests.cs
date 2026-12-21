@@ -146,6 +146,7 @@ public class CatalogTests
     [InlineData("Gimbo-Locker", "Gimbo-Locker-Setup-v1.2.2.exe")]
     [InlineData("Gimbo-Stats", "GimboStats-Setup-3.5.5-x64.exe")]
     [InlineData("GUI-for-IPBan", "GUI-for-IPBan-Setup-v1.1.3.exe")]
+    [InlineData("Materialmanager", "Materialmanager-Setup-v0.3.1.exe")]
     [InlineData("Gimbo-Updater", "Gimbo-Updater-Setup-v0.1.0.exe")]
     public void SetupPatternMatchesRealAssetName(string repo, string asset)
     {
@@ -579,6 +580,7 @@ public class LiveTests
     [SkippableTheory]
     [InlineData("Gimbo-Covery")]
     [InlineData("Gimbo-Stats")]
+    [InlineData("Materialmanager")]
     public async Task RealReleaseIsSigned(string repo)
     {
         using var http = ReleaseClient.CreateHttp("test");

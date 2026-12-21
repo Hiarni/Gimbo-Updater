@@ -70,6 +70,8 @@ public static class Catalog
             "CPU, GPU, Speicher, Netz und Temperaturen in der Taskleiste.", "CPU, GPU, memory, network and temperatures in your taskbar.", "#3CBE64"),
         Inno("GUI-for-IPBan", "GUI für IPBan", "GUI for IPBan", "5AE82F8B-DAE6-41E4-90FA-8D6E76E370C4", ["GuiForIPBan.exe"], true,
             "Oberfläche für IPBan: sehen, was gesperrt ist, und alles einstellen.", "A front end for IPBan: see what is blocked and set everything up.", "#5B6CFF"),
+        Inno("Materialmanager", "Materialmanager", "Materialmanager", "ABC32CDF-0B4E-4544-AD56-6405CECEA11C", ["Materialmanager.exe"], false,
+            "Filament, Modelle und Bambu-Lab-Drucker an einem Ort.", "Filament, models and Bambu Lab printers in one place.", "#F2A33A"),
         Inno(SelfRepo, "Gimbo Updater", "Gimbo Updater", "6409ABE4-5BC3-466D-BDD3-4B7094E34768", ["Gimbo Updater.exe"], true,
             "Hält alle Gimbo-Apps auf dem PC aktuell.", "Keeps every Gimbo app on your PC up to date.", "#14B8C4"),
     ];
