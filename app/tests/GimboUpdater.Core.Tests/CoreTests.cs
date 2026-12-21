@@ -311,6 +311,31 @@ public class AdminTests
     }
 
     [Fact]
+    public void TakeRequestsSkipsEmptyNamesAndDeletesReadOnlyFiles()
+    {
+        var root = TempDir();
+        var dir = Path.Combine(root, "requests");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "1.json"), """{ "Apps": null }""");
+            File.WriteAllText(Path.Combine(dir, "2.json"), """{ "Apps": [null, " ", "Gimbo-Wall"] }""");
+            File.WriteAllText(Path.Combine(dir, "3.json"), """{ "Apps": ["Gimbo-Backup"] }""");
+            File.SetAttributes(Path.Combine(dir, "3.json"), FileAttributes.ReadOnly);
+
+            var list = AdminBridge.TakeRequests(dir);
+
+            Assert.Equal(["Gimbo-Wall", "Gimbo-Backup"], list.SelectMany(r => r.Apps));
+            Assert.Empty(Directory.GetFiles(dir));
+        }
+        finally
+        {
+            foreach (var f in Directory.GetFiles(dir)) File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void TakeRequestsIgnoresJunction()
     {
         var root = TempDir();

@@ -71,19 +71,13 @@ Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 
-[Dirs]
-; Aufträge der App an die Admin-Aufgabe: Benutzer dürfen nur Namen von Apps hineinlegen, die Aufgabe prüft alles selbst.
-; Anlegen dürfen Benutzer dort schon über die Rechte von ProgramData; den Ordner selbst löschen oder gegen eine Verknüpfung
-; tauschen dürfen sie nicht, darum kein users-modify.
-Name: "{commonappdata}\{#AppName}"
-Name: "{commonappdata}\{#AppName}\requests"
-
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-; Admin-Aufgabe anlegen (als SYSTEM, angemeldete Benutzer dürfen sie starten; bei jedem Update neu, falls der Pfad sich geändert hat)
+; Datenordner in ProgramData legt --register-task selbst an, gleich mit eigenen Rechten (kein [Dirs]: die bekämen die
+; offenen Rechte von ProgramData). Admin-Aufgabe anlegen (als SYSTEM, angemeldete Benutzer dürfen sie starten; bei jedem Update neu, falls der Pfad sich geändert hat)
 Filename: "{app}\{#AppExe}"; Parameters: "--register-task"; Flags: runhidden waituntilterminated; StatusMsg: "Admin-Aufgabe ..."
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; Nach der eigenen Aktualisierung per UAC (/SELFUPDATE=1) ohne Adminrechte wieder starten: explorer.exe startet als angemeldeter Benutzer.

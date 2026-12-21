@@ -87,16 +87,52 @@ public static class AdminBridge
         if (!IsPlainDir(dir) || !IsPlainDir(Path.GetDirectoryName(dir)!)) return list;
         foreach (var f in Directory.GetFiles(dir, "*.json").Order(StringComparer.Ordinal))
         {
+            AdminRequest? r = null;
             try
             {
-                if (new FileInfo(f).Length < 4096 && JsonSerializer.Deserialize<AdminRequest>(File.ReadAllText(f), Json) is { } r) list.Add(r);
+                if (new FileInfo(f).Length < 4096) r = JsonSerializer.Deserialize<AdminRequest>(File.ReadAllText(f), Json);
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
             }
-            try { File.Delete(f); } catch { }
+            // nur was sich auch löschen lässt: sonst käme derselbe Auftrag in jeder Runde wieder
+            try
+            {
+                File.SetAttributes(f, FileAttributes.Normal);
+                File.Delete(f);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+            if (r?.Apps?.Where(a => !string.IsNullOrWhiteSpace(a)).ToList() is { Count: > 0 } apps) list.Add(new AdminRequest { Apps = apps });
         }
         return list;
+    }
+
+    /// <summary>Namen aus wartenden Aufträgen, ohne sie zu nehmen: die Aufgabe bestätigt sie, solange sie noch an etwas anderem arbeitet.</summary>
+    public static List<string> PeekRequests()
+    {
+        var apps = new List<string>();
+        if (!OwnedByAdmins(DataDir) || !OwnedByAdmins(RequestDir) || !IsPlainDir(RequestDir)) return apps;
+        try
+        {
+            foreach (var f in Directory.GetFiles(RequestDir, "*.json"))
+            {
+                try
+                {
+                    if (new FileInfo(f).Length < 4096 && JsonSerializer.Deserialize<AdminRequest>(File.ReadAllText(f), Json)?.Apps is { } a)
+                        apps.AddRange(a.Where(x => !string.IsNullOrWhiteSpace(x)));
+                }
+                catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+        return apps;
     }
 
     private static bool IsPlainDir(string dir)
@@ -152,41 +188,30 @@ public static class AdminBridge
     /// </summary>
     internal static void SecureFolders()
     {
+        // immer frisch anlegen, gleich mit den Rechten: nie Rechte auf einen bestehenden Ordner setzen, deren Vererbung
+        // über Verknüpfungen darin auf fremde Dateien wirken könnte. Offene Aufträge gehen dabei verloren, das ist beim Einrichten egal.
         Claim(DataDir, DataAcl());
-        // was Benutzer früher darin anlegen durften (Verknüpfungen, eigene Ordner), weg, bevor sich Rechte darauf vererben
-        foreach (var e in new DirectoryInfo(DataDir).EnumerateFileSystemInfos())
-            if (!e.Name.Equals("requests", StringComparison.OrdinalIgnoreCase)) Remove(e);
         Claim(RequestDir, RequestAcl());
-        foreach (var e in new DirectoryInfo(RequestDir).EnumerateFileSystemInfos()) Remove(e);
-        new DirectoryInfo(DataDir).SetAccessControl(DataAcl());
-        new DirectoryInfo(RequestDir).SetAccessControl(RequestAcl());
     }
 
     /// <summary>
-    /// Danach ist <paramref name="dir"/> ein echter Ordner, der Administratoren gehört: den kann kein Benutzer mehr ersetzen.
-    /// Neu angelegt wird er gleich mit seinen Rechten, damit zwischen Anlegen und Rechte-Setzen nichts dazwischenkommt.
+    /// Schiebt einen bestehenden Ordner beiseite und legt ihn neu an, gleich mit <paramref name="acl"/>. Danach ist er ein echter
+    /// Ordner, der Administratoren gehört und den kein Benutzer mehr ersetzen kann; legt ein Benutzer ihn dazwischen selbst an,
+    /// bricht das Einrichten ab.
     /// </summary>
     private static void Claim(string dir, DirectorySecurity acl)
     {
-        var info = new DirectoryInfo(dir);
-        if (info.Exists && (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !OwnedByAdmins(dir)))
+        if (Directory.Exists(dir) || File.Exists(dir))
         {
             // Verschieben geht immer (Administratoren dürfen in ProgramData löschen), Löschen des Inhalts vielleicht nicht
             var aside = dir + ".alt-" + Guid.NewGuid().ToString("N")[..8];
             Directory.Move(dir, aside);
             try { Directory.Delete(aside, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
-        if (!Directory.Exists(dir)) new DirectoryInfo(dir).Create(acl);
-        info = new DirectoryInfo(dir);
+        new DirectoryInfo(dir).Create(acl);
+        var info = new DirectoryInfo(dir);
         if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !OwnedByAdmins(dir))
             throw new SecurityException($"{dir} could not be secured.");
-    }
-
-    private static void Remove(FileSystemInfo e)
-    {
-        // eine Verknüpfung wird nur selbst entfernt, nie ihr Ziel
-        if (e is DirectoryInfo d) d.Delete(!d.Attributes.HasFlag(FileAttributes.ReparsePoint));
-        else e.Delete();
     }
 
     private static DirectorySecurity Protected()
