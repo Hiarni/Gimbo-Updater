@@ -68,11 +68,24 @@ public static class Installer
 
     /// <summary>Prüft die Datei unmittelbar vor dem Start noch einmal und führt das Setup still aus.</summary>
     /// <returns>Exit-Code des Setups (0 = installiert).</returns>
-    public static async Task<int> RunSilentAsync(AppInfo app, Release release, string setup, CancellationToken ct = default)
+    public static Task<int> RunSilentAsync(AppInfo app, Release release, string setup, CancellationToken ct = default) =>
+        RunSilentAsync(app, release, setup, "", elevate: false, ct);
+
+    /// <param name="elevate">Mit UAC-Abfrage (App unter „Programme“, ohne Admin-Aufgabe).</param>
+    public static async Task<int> RunSilentAsync(AppInfo app, Release release, string setup, string extraArgs, bool elevate, CancellationToken ct = default)
     {
-        await VerifyAsync(release, setup, ct).ConfigureAwait(false);
-        var psi = new ProcessStartInfo(setup, app.SilentArgs) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(setup)! };
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Setup did not start");
+        var psi = new ProcessStartInfo(setup, (app.SilentArgs + " " + extraArgs).Trim()) { WorkingDirectory = Path.GetDirectoryName(setup)! };
+        if (elevate)
+        {
+            psi.UseShellExecute = true;
+            psi.Verb = "runas";
+        }
+        else
+        {
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+        }
+        using var p = await StartVerifiedAsync(release, setup, psi, ct).ConfigureAwait(false);
         await WaitAsync(p, TimeSpan.FromMinutes(15), ct).ConfigureAwait(false);
         return p.ExitCode;
     }
@@ -95,18 +108,38 @@ public static class Installer
     /// <summary>Neue App: Setup mit seinen Fenstern (es fragt selbst nach Adminrechten, wenn es sie braucht).</summary>
     public static async Task<int> RunInteractiveAsync(Release release, string setup, CancellationToken ct = default)
     {
-        await VerifyAsync(release, setup, ct).ConfigureAwait(false);
-        using var p = Process.Start(new ProcessStartInfo(setup) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(setup)! })
-                      ?? throw new InvalidOperationException("Setup did not start");
+        using var p = await StartVerifiedAsync(release, setup, new ProcessStartInfo(setup) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(setup)! }, ct)
+            .ConfigureAwait(false);
         await p.WaitForExitAsync(ct).ConfigureAwait(false);
         return p.ExitCode;
     }
 
-    public static async Task VerifyAsync(Release release, string setup, CancellationToken ct = default)
+    /// <summary>Startet das Setup erst nach der Prüfung und hält die Datei bis zum Start gegen Ändern gesperrt.</summary>
+    public static async Task<Process> StartVerifiedAsync(Release release, string setup, ProcessStartInfo psi, CancellationToken ct = default)
     {
-        if (release.Sha256 is not { Length: 64 } || await HashAsync(setup, ct).ConfigureAwait(false) != release.Sha256)
-            throw new InvalidOperationException(L.T("Das Setup wurde nach dem Laden verändert. Es wurde nichts installiert.",
-                                                    "The setup was changed after downloading. Nothing was installed."));
+        await using (await LockVerifiedAsync(release, setup, ct).ConfigureAwait(false))
+            return Process.Start(psi) ?? throw new InvalidOperationException("Setup did not start");
+    }
+
+    /// <summary>
+    /// Prüft die Prüfsumme am geöffneten Griff und gibt ihn offen zurück. Solange er offen ist, kann niemand die Datei ändern,
+    /// umbenennen oder löschen, auch nicht während der UAC-Abfrage (der Download-Ordner des Benutzers ist für jedes seiner Programme beschreibbar).
+    /// </summary>
+    public static async Task<FileStream> LockVerifiedAsync(Release release, string setup, CancellationToken ct = default)
+    {
+        var fs = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            if (release.Sha256 is not { Length: 64 } || Convert.ToHexString(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false)).ToLowerInvariant() != release.Sha256)
+                throw new InvalidOperationException(L.T("Das Setup wurde nach dem Laden verändert. Es wurde nichts installiert.",
+                                                        "The setup was changed after downloading. Nothing was installed."));
+            return fs;
+        }
+        catch
+        {
+            await fs.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     public static async Task<string> HashAsync(string file, CancellationToken ct = default)

@@ -102,9 +102,7 @@ public static class AdminRunner
             {
                 // nicht warten: das Setup ersetzt diese EXE. Neu starten kann es die Oberfläche als SYSTEM nicht (=2):
                 // „Installing“ erst, wenn es wirklich läuft, dann beendet sich die Oberfläche und ihr Wächter startet die neue Fassung
-                await Installer.VerifyAsync(release, setup, ct);
-                using (Process.Start(new ProcessStartInfo(setup, app.SilentArgs + " /SELFUPDATE=2") { UseShellExecute = false, CreateNoWindow = true })
-                       ?? throw new InvalidOperationException("Setup did not start"))
+                using (await Installer.StartVerifiedAsync(release, setup, new ProcessStartInfo(setup, app.SilentArgs + " /SELFUPDATE=2") { UseShellExecute = false, CreateNoWindow = true }, ct))
                     Set(AdminPhase.Installing);
                 return;
             }

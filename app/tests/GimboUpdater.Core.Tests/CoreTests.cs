@@ -461,6 +461,45 @@ public class InstallerTests
     }
 
     [Fact]
+    public async Task VerifiedSetupStaysLockedUntilItStarts()
+    {
+        // ein echtes Programm als „Setup“ im eigenen, beschreibbaren Ordner (wie der Download-Ordner des Benutzers)
+        var folder = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        var setup = Path.Combine(folder, "setup.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), setup);
+        var release = SignedFor(File.ReadAllBytes(setup));
+        try
+        {
+            await using (await Installer.LockVerifiedAsync(release, setup))
+            {
+                // während der UAC-Abfrage: weder überschreiben noch tauschen
+                Assert.ThrowsAny<IOException>(() => File.WriteAllText(setup, "fremd"));
+                Assert.ThrowsAny<IOException>(() => File.Move(setup, setup + ".alt"));
+                Assert.ThrowsAny<Exception>(() => Directory.Move(folder, folder + "-alt"));
+            }
+            // gesperrt startet es trotzdem: Windows öffnet ein Programm zum Starten nur lesend
+            using (var p = await Installer.StartVerifiedAsync(release, setup,
+                       new System.Diagnostics.ProcessStartInfo(setup, "/?") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true }))
+            {
+                await p.StandardOutput.ReadToEndAsync();
+                await p.WaitForExitAsync();
+            }
+            // verändert: Fehler, und die Datei ist danach nicht mehr gesperrt (eigene Kopie: das gestartete Programm hält
+            // seine Datei nach dem Ende noch kurz)
+            var changed = Path.Combine(folder, "changed.exe");
+            File.WriteAllText(changed, "verändert");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Installer.LockVerifiedAsync(release, changed));
+            File.Delete(changed);
+        }
+        finally
+        {
+            for (var i = 0; i < 20 && Directory.Exists(folder); i++)
+                try { Directory.Delete(folder, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
+        }
+    }
+
+    [Fact]
     public async Task CancelStaysACancel()
     {
         using var p = Hang();

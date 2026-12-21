@@ -398,20 +398,9 @@ public sealed partial class MainViewModel : ObservableObject
         item.Cancel = null;
         item.ProgressText = "";
         item.State = ItemState.Installing;
-        if (elevate)
-        {
-            await Installer.VerifyAsync(release, setup);
-            var args = item.Info.SilentArgs + (item.Info.IsSelf ? " /SELFUPDATE=1" : "");
-            using var p = Process.Start(new ProcessStartInfo(setup, args) { UseShellExecute = true, Verb = "runas" })
-                          ?? throw new InvalidOperationException("Setup did not start");
-            await p.WaitForExitAsync();
-            if (p.ExitCode != 0) item.Error = L.T($"Setup meldet Fehler {p.ExitCode}", $"Setup reported error {p.ExitCode}");
-        }
-        else
-        {
-            var code = await Installer.RunSilentAsync(item.Info, release, setup);
-            if (code != 0) item.Error = L.T($"Setup meldet Fehler {code}", $"Setup reported error {code}");
-        }
+        // mit UAC (Programme): Datei bis zum Start gesperrt, Zeitlimit wie beim stillen Setup
+        var code = await Installer.RunSilentAsync(item.Info, release, setup, item.Info.IsSelf && elevate ? "/SELFUPDATE=1" : "", elevate);
+        if (code != 0) item.Error = L.T($"Setup meldet Fehler {code}", $"Setup reported error {code}");
     }
 
     /// <summary>
