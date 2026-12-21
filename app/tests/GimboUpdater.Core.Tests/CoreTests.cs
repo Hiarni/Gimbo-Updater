@@ -323,6 +323,42 @@ public class AdminTests
 }
 
 /// <summary>Gegen GitHub (übersprungen ohne Netz): echte Releases müssen signiert erkannt werden.</summary>
+public class InstallerTests
+{
+    private static System.Diagnostics.Process Hang() =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping.exe", "-n 30 127.0.0.1")
+            { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+
+    [Fact]
+    public async Task HangingSetupIsAnErrorNotACancel()
+    {
+        using var p = Hang();
+        try
+        {
+            await Assert.ThrowsAsync<TimeoutException>(() => Installer.WaitAsync(p, TimeSpan.FromMilliseconds(200), CancellationToken.None));
+        }
+        finally
+        {
+            p.Kill();
+        }
+    }
+
+    [Fact]
+    public async Task CancelStaysACancel()
+    {
+        using var p = Hang();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        try
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Installer.WaitAsync(p, TimeSpan.FromMinutes(5), cts.Token));
+        }
+        finally
+        {
+            p.Kill();
+        }
+    }
+}
+
 public class LiveTests
 {
     [SkippableTheory]

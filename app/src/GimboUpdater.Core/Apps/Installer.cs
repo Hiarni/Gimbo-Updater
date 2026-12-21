@@ -73,10 +73,23 @@ public static class Installer
         await VerifyAsync(release, setup, ct).ConfigureAwait(false);
         var psi = new ProcessStartInfo(setup, app.SilentArgs) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(setup)! };
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Setup did not start");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromMinutes(15));
-        await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+        await WaitAsync(p, TimeSpan.FromMinutes(15), ct).ConfigureAwait(false);
         return p.ExitCode;
+    }
+
+    /// <summary>Wartet auf das Setup. Zu lange ist ein Fehler, kein Abbruch: nur <paramref name="ct"/> bricht ab.</summary>
+    internal static async Task WaitAsync(Process p, TimeSpan limit, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(limit);
+        try
+        {
+            await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException(L.T($"Das Setup antwortet seit {limit.TotalMinutes:0} Minuten nicht.", $"The setup has not responded for {limit.TotalMinutes:0} minutes."));
+        }
     }
 
     /// <summary>Neue App: Setup mit seinen Fenstern (es fragt selbst nach Adminrechten, wenn es sie braucht).</summary>
