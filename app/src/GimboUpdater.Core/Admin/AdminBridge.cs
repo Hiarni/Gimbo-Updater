@@ -152,20 +152,41 @@ public static class AdminBridge
     /// </summary>
     internal static void SecureFolders()
     {
-        foreach (var dir in new[] { DataDir, RequestDir })
-        {
-            var info = new DirectoryInfo(dir);
-            if (info.Exists && (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !OwnedByAdmins(dir)))
-            {
-                // Verschieben geht immer (Administratoren dürfen in ProgramData löschen), Löschen des Inhalts vielleicht nicht
-                var aside = dir + ".alt-" + Guid.NewGuid().ToString("N")[..8];
-                Directory.Move(dir, aside);
-                try { Directory.Delete(aside, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
-            Directory.CreateDirectory(dir);
-        }
+        Claim(DataDir, DataAcl());
+        // was Benutzer früher darin anlegen durften (Verknüpfungen, eigene Ordner), weg, bevor sich Rechte darauf vererben
+        foreach (var e in new DirectoryInfo(DataDir).EnumerateFileSystemInfos())
+            if (!e.Name.Equals("requests", StringComparison.OrdinalIgnoreCase)) Remove(e);
+        Claim(RequestDir, RequestAcl());
+        foreach (var e in new DirectoryInfo(RequestDir).EnumerateFileSystemInfos()) Remove(e);
         new DirectoryInfo(DataDir).SetAccessControl(DataAcl());
         new DirectoryInfo(RequestDir).SetAccessControl(RequestAcl());
+    }
+
+    /// <summary>
+    /// Danach ist <paramref name="dir"/> ein echter Ordner, der Administratoren gehört: den kann kein Benutzer mehr ersetzen.
+    /// Neu angelegt wird er gleich mit seinen Rechten, damit zwischen Anlegen und Rechte-Setzen nichts dazwischenkommt.
+    /// </summary>
+    private static void Claim(string dir, DirectorySecurity acl)
+    {
+        var info = new DirectoryInfo(dir);
+        if (info.Exists && (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !OwnedByAdmins(dir)))
+        {
+            // Verschieben geht immer (Administratoren dürfen in ProgramData löschen), Löschen des Inhalts vielleicht nicht
+            var aside = dir + ".alt-" + Guid.NewGuid().ToString("N")[..8];
+            Directory.Move(dir, aside);
+            try { Directory.Delete(aside, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        if (!Directory.Exists(dir)) new DirectoryInfo(dir).Create(acl);
+        info = new DirectoryInfo(dir);
+        if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !OwnedByAdmins(dir))
+            throw new SecurityException($"{dir} could not be secured.");
+    }
+
+    private static void Remove(FileSystemInfo e)
+    {
+        // eine Verknüpfung wird nur selbst entfernt, nie ihr Ziel
+        if (e is DirectoryInfo d) d.Delete(!d.Attributes.HasFlag(FileAttributes.ReparsePoint));
+        else e.Delete();
     }
 
     private static DirectorySecurity Protected()
