@@ -72,6 +72,8 @@ The task fetches release and file from GitHub itself, checks signature and check
 - **Servers:** Gimbo Updater only talks to GitHub (`api.github.com` for checking, `github.com` for downloads). No account, no telemetry.
 - **Settings** live in `%APPDATA%\Gimbo Updater`. Uninstalling removes the task and the autostart entry, the settings stay.
 
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Updater"></p>
+
 ## License and legal
 
 - **License:** [GPL-3.0](LICENSE), without warranty. If you distribute a modified Gimbo Updater, you must publish its source code under the same license.

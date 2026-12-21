@@ -72,6 +72,8 @@ Die Aufgabe holt Release und Datei selbst von GitHub, prüft Signatur und Prüfs
 - **Server:** Gimbo Updater spricht nur mit GitHub (`api.github.com` für die Suche, `github.com` für den Download). Kein Konto, keine Telemetrie.
 - **Einstellungen** liegen in `%APPDATA%\Gimbo Updater`. Die Deinstallation entfernt Aufgabe und Autostart, die Einstellungen bleiben stehen.
 
+<p align="center"><img src="docs/banner.png" width="760" alt="Gimbo Updater"></p>
+
 ## Lizenz und Rechtliches
 
 - **Lizenz:** [GPL-3.0](LICENSE), ohne Gewähr. Wer Gimbo Updater verändert weitergibt, muss den Quellcode unter derselben Lizenz offenlegen.
