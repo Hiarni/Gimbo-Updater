@@ -238,10 +238,14 @@ public class SettingsTests
 public class AdminTests
 {
     [Fact]
-    public void TaskXmlEscapesUserAndRunsOnlyTheAdminArgument()
+    public void TaskRunsAsSystemAndOnlyTheAdminArgument()
     {
-        var xml = AdminBridge.TaskXml(@"C:\Program Files\Gimbo Updater\Gimbo Updater.exe", "PC\\a<b");
-        Assert.Contains("PC\\a&lt;b", xml);
+        var xml = AdminBridge.TaskXml(@"C:\Program Files\Gimbo<Updater\Gimbo Updater.exe");
+        Assert.Contains("Gimbo&lt;Updater", xml);
+        // nicht im Benutzerkonto: dessen Umgebungsvariablen könnten eine DLL in den Prozess mit Adminrechten laden
+        Assert.Contains("<UserId>S-1-5-18</UserId>", xml);
+        Assert.DoesNotContain("InteractiveToken", xml);
+        Assert.Contains("(A;;GRGX;;;AU)", xml);
         Assert.Contains("<Arguments>--admin-run</Arguments>", xml);
         Assert.Contains("<RunLevel>HighestAvailable</RunLevel>", xml);
         Assert.DoesNotContain("<Triggers>", xml);

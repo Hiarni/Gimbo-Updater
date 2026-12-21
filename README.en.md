@@ -68,7 +68,7 @@ The task fetches release and file from GitHub itself, checks signature and check
 - **Signed updates only:** an update is installed only if the Gimbo signature matches the file, the version and the checksum. Otherwise nothing changes.
 - **GitHub only:** files come exclusively from the releases of the Gimbo repos (`github.com/Hiarni/...`), over HTTPS.
 - **No interruptions:** automatic updates only install while the app is not running.
-- **Tightly limited admin rights:** the task accepts no paths, addresses or commands, only app names from the built-in list.
+- **Tightly limited admin rights:** the task accepts no paths, addresses or commands, only app names from the built-in list. It runs as SYSTEM rather than in the user account, so no program in the account can use environment variables to run its own code with administrator rights. Signed-in users may start it, only administrators may change it.
 - **Servers:** Gimbo Updater only talks to GitHub (`api.github.com` for checking, `github.com` for downloads). No account, no telemetry.
 - **Settings** live in `%APPDATA%\Gimbo Updater`. Uninstalling removes the task and the autostart entry, the settings stay.
 

@@ -292,7 +292,11 @@ public sealed partial class MainViewModel : ObservableObject
         {
             item.Error = null;
             item.RestartAfter = running && !item.Info.IsSelf;
-            if (inst.PerMachine && AdminReady) await ViaTaskAsync(item, force);
+            if (inst.PerMachine && AdminReady)
+            {
+                if (item.Info.IsSelf) RestartWhenInstalled(item.Info, release.VersionText);
+                await ViaTaskAsync(item, force);
+            }
             else await DirectAsync(item, release, elevate: inst.PerMachine);
             // eigenes Update: das Setup beendet dieses Programm gleich und startet die neue Fassung
             if (item.Info.IsSelf && item.State == ItemState.Installing && item.Error is null) return;
@@ -356,6 +360,31 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var code = await Installer.RunSilentAsync(item.Info, release, setup);
             if (code != 0) item.Error = L.T($"Setup meldet Fehler {code}", $"Setup reported error {code}");
+        }
+    }
+
+    /// <summary>
+    /// Eigenes Update über die Admin-Aufgabe: das Setup läuft als SYSTEM und kann die Oberfläche nicht im Konto des Benutzers
+    /// neu starten. Das übernimmt ein kleiner Wächter außerhalb des Programmordners (das Setup beendet alles darin): sobald
+    /// die neue Version eingetragen ist, startet er sie im Infobereich; nach 20 Minuten gibt er auf.
+    /// </summary>
+    private static void RestartWhenInstalled(AppInfo self, string version)
+    {
+        if (Environment.ProcessPath is not { } exe) return;
+        static string Q(string s) => "'" + s.Replace("'", "''") + "'";
+        var script = $"$k={Q(@"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + self.UninstallKey)}; $end=(Get-Date).AddMinutes(20); " +
+                     "while ((Get-Date) -lt $end) { Start-Sleep -Seconds 3; " +
+                     $"if ((Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).DisplayVersion -eq {Q(version)}) " +
+                     $"{{ Start-Sleep -Seconds 5; Start-Process -FilePath {Q(exe)} -ArgumentList '--tray'; break }} }}";
+        var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe")) { UseShellExecute = false, CreateNoWindow = true };
+        foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script }) psi.ArgumentList.Add(a);
+        try
+        {
+            Process.Start(psi)?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // dann startet die neue Fassung erst mit der nächsten Anmeldung
         }
     }
 
@@ -605,7 +634,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Environment.ProcessPath is not { } exe || !AdminPossible) return;
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(exe, $"{AdminBridge.RegisterArg} \"{Environment.UserDomainName}\\{Environment.UserName}\"") { UseShellExecute = true, Verb = "runas" });
+            using var p = Process.Start(new ProcessStartInfo(exe, AdminBridge.RegisterArg) { UseShellExecute = true, Verb = "runas" });
             if (p is not null) await p.WaitForExitAsync();
         }
         catch (System.ComponentModel.Win32Exception)

@@ -83,10 +83,11 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Run]
-; Admin-Aufgabe für diesen Benutzer anlegen (auch bei jedem Update, falls der Pfad sich geändert hat)
-Filename: "{app}\{#AppExe}"; Parameters: "--register-task ""{username}"""; Flags: runhidden waituntilterminated; StatusMsg: "Admin-Aufgabe ..."
+; Admin-Aufgabe anlegen (als SYSTEM, angemeldete Benutzer dürfen sie starten; bei jedem Update neu, falls der Pfad sich geändert hat)
+Filename: "{app}\{#AppExe}"; Parameters: "--register-task"; Flags: runhidden waituntilterminated; StatusMsg: "Admin-Aufgabe ..."
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
-; Nach der eigenen Aktualisierung ohne Adminrechte wieder starten: explorer.exe startet als angemeldeter Benutzer
+; Nach der eigenen Aktualisierung per UAC (/SELFUPDATE=1) ohne Adminrechte wieder starten: explorer.exe startet als angemeldeter Benutzer.
+; Über die Admin-Aufgabe (/SELFUPDATE=2, läuft als SYSTEM) startet ein Wächter der Oberfläche die neue Fassung.
 Filename: "{win}\explorer.exe"; Parameters: """{app}\{#AppExe}"""; Flags: nowait; Check: IsSelfUpdate
 
 [UninstallRun]

@@ -38,9 +38,9 @@ public partial class App : Application
             Shutdown(code);
             return;
         }
-        if (Arg(AdminBridge.RegisterArg) is { } user)
+        if (args.Contains(AdminBridge.RegisterArg))
         {
-            Shutdown(Try(() => AdminBridge.Register(Environment.ProcessPath!, user)));
+            Shutdown(Try(() => AdminBridge.Register(Environment.ProcessPath!)));
             return;
         }
         if (args.Contains(AdminBridge.UnregisterArg))

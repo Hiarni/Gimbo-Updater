@@ -68,7 +68,7 @@ Die Aufgabe holt Release und Datei selbst von GitHub, prüft Signatur und Prüfs
 - **Nur signierte Updates:** Installiert wird nur, wenn die Gimbo-Signatur zur Datei, zur Version und zur Prüfsumme passt. Sonst bleibt alles, wie es war.
 - **Nur von GitHub:** Dateien kommen ausschließlich aus den Releases der Gimbo-Repos (`github.com/Hiarni/...`), über HTTPS.
 - **Kein Eingriff in laufende Arbeit:** Automatisch wird nur installiert, wenn die App gerade nicht läuft.
-- **Adminrechte eng begrenzt:** Die Aufgabe nimmt keine Pfade, Adressen oder Befehle an, nur App-Namen aus der eingebauten Liste.
+- **Adminrechte eng begrenzt:** Die Aufgabe nimmt keine Pfade, Adressen oder Befehle an, nur App-Namen aus der eingebauten Liste. Sie läuft als SYSTEM statt im Benutzerkonto, damit kein Programm des Kontos über Umgebungsvariablen eigenen Code mit Adminrechten starten kann. Starten dürfen sie angemeldete Benutzer, ändern nur Administratoren.
 - **Server:** Gimbo Updater spricht nur mit GitHub (`api.github.com` für die Suche, `github.com` für den Download). Kein Konto, keine Telemetrie.
 - **Einstellungen** liegen in `%APPDATA%\Gimbo Updater`. Die Deinstallation entfernt Aufgabe und Autostart, die Einstellungen bleiben stehen.
 

@@ -97,9 +97,10 @@ public static class AdminRunner
             Set(AdminPhase.Installing);
             if (app.IsSelf)
             {
-                // nicht warten: das Setup ersetzt diese EXE und startet die Oberfläche danach neu
+                // nicht warten: das Setup ersetzt diese EXE. Neu starten kann es die Oberfläche als SYSTEM nicht (=2),
+                // das übernimmt der Wächter, den die Oberfläche vor dem Auftrag gestartet hat.
                 await Installer.VerifyAsync(release, setup, ct);
-                Process.Start(new ProcessStartInfo(setup, app.SilentArgs + " /SELFUPDATE=1") { UseShellExecute = false, CreateNoWindow = true });
+                Process.Start(new ProcessStartInfo(setup, app.SilentArgs + " /SELFUPDATE=2") { UseShellExecute = false, CreateNoWindow = true });
                 return;
             }
             var code = await Installer.RunSilentAsync(app, release, setup, ct);

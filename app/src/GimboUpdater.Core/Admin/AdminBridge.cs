@@ -37,8 +37,7 @@ public sealed class AdminRequest
 }
 
 /// <summary>
-/// Weg zu den Admin-Apps ohne UAC-Abfrage: eine Windows-Aufgabe „mit höchsten Rechten“ für diesen Benutzer, die die Oberfläche
-/// starten darf. Aufträge liegen unter %ProgramData%\Gimbo Updater\requests, den Stand schreibt die Aufgabe nach status.json
+/// Weg zu den Admin-Apps ohne UAC-Abfrage: eine Windows-Aufgabe, die als SYSTEM läuft und die angemeldete Benutzer nur starten dürfen. Aufträge liegen unter %ProgramData%\Gimbo Updater\requests, den Stand schreibt die Aufgabe nach status.json
 /// im Programmordner: in ProgramData dürfen Benutzer Dateien anlegen, auch Verknüpfungen, auf die die Aufgabe sonst schreiben würde.
 /// </summary>
 public static class AdminBridge
@@ -145,12 +144,12 @@ public static class AdminBridge
         }
     }
 
-    /// <summary>Legt die Aufgabe für <paramref name="user"/> an (läuft selbst mit Adminrechten, z. B. aus dem Setup).</summary>
-    public static void Register(string exe, string user)
+    /// <summary>Legt die Aufgabe an (läuft selbst mit Adminrechten, z. B. aus dem Setup).</summary>
+    public static void Register(string exe)
     {
         if (!ExeIsProtected(exe)) throw new SecurityException("Gimbo Updater must be installed under Program Files to register the admin task.");
         Directory.CreateDirectory(RequestDir);
-        var xml = TaskXml(exe, user);
+        var xml = TaskXml(exe);
         // nicht in TEMP: dort könnte ein Programm des Benutzers die Datei tauschen, bevor schtasks sie liest
         var file = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exe))!, $"task-{Guid.NewGuid():N}.xml");
         File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
@@ -167,18 +166,23 @@ public static class AdminBridge
 
     public static void Unregister() => Schtasks($"/delete /tn \"{TaskName}\" /f");
 
-    /// <summary>Kein Auslöser: die Aufgabe läuft nur, wenn die Oberfläche sie startet; Prozess ohne Fenster, höchstens eine Stunde.</summary>
-    public static string TaskXml(string exe, string user) => $"""
+    /// <summary>
+    /// Kein Auslöser: die Aufgabe läuft nur, wenn die Oberfläche sie startet; Prozess ohne Fenster, höchstens eine Stunde.
+    /// Als SYSTEM, nicht im Benutzerkonto: dessen Umgebungsvariablen (HKCU\Environment) darf jedes Programm des Kontos setzen
+    /// und so eine DLL in den Prozess mit Adminrechten laden lassen (wie beim Sensor-Helfer von Gimbo Bench).
+    /// Angemeldete Benutzer dürfen die Aufgabe lesen und starten, ändern dürfen sie nur Administratoren.
+    /// </summary>
+    public static string TaskXml(string exe) => $"""
         <?xml version="1.0" encoding="UTF-16"?>
-        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+        <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
           <RegistrationInfo>
             <Author>Gimbo Updater</Author>
             <Description>Installiert signierte Updates von Gimbo-Apps unter „Programme“, wenn Gimbo Updater darum bittet.</Description>
+            <SecurityDescriptor>D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;AU)</SecurityDescriptor>
           </RegistrationInfo>
           <Principals>
             <Principal id="Author">
-              <UserId>{SecurityElement.Escape(user)}</UserId>
-              <LogonType>InteractiveToken</LogonType>
+              <UserId>S-1-5-18</UserId>
               <RunLevel>HighestAvailable</RunLevel>
             </Principal>
           </Principals>
