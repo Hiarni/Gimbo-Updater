@@ -60,6 +60,7 @@ They are found through their setup's entry in Windows. Gimbo Updater does not se
 Six Gimbo apps live under “Program Files” and need administrator rights to update (Wall, Backup, Defragger, Covery, Locker, GUI for IPBan).
 For them the setup creates the task `\Gimbo Updater\Admin-Updates`. Gimbo Updater itself runs without administrator rights and only hands the task the **names** of the apps.
 The task fetches release and file from GitHub itself, checks signature and checksum and installs silently. Without the task (portable ZIP) Windows asks on every such update, so “Automatic” does not install these apps by itself then but only reports them.
+If the PC only reaches the internet through a proxy that is set in the user account alone, the task cannot reach GitHub. Copy the proxy to Windows once (command prompt as administrator: `netsh winhttp import proxy source=ie`).
 
 ![Settings](docs/screenshots/en/settings.png)
 
