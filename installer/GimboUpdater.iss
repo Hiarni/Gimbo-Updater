@@ -72,9 +72,11 @@ Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
-; Aufträge der App an die Admin-Aufgabe: Benutzer dürfen nur Namen von Apps hineinlegen, die Aufgabe prüft alles selbst
+; Aufträge der App an die Admin-Aufgabe: Benutzer dürfen nur Namen von Apps hineinlegen, die Aufgabe prüft alles selbst.
+; Anlegen dürfen Benutzer dort schon über die Rechte von ProgramData; den Ordner selbst löschen oder gegen eine Verknüpfung
+; tauschen dürfen sie nicht, darum kein users-modify.
 Name: "{commonappdata}\{#AppName}"
-Name: "{commonappdata}\{#AppName}\requests"; Permissions: users-modify
+Name: "{commonappdata}\{#AppName}\requests"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
