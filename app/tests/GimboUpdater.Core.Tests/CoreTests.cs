@@ -380,7 +380,12 @@ public class AdminTests
         AdminBridge.WriteStatus("Test-Lesen", new AdminState { Phase = AdminPhase.Downloading });
         // die Oberfläche hält die Datei kurz offen: Schreiben wartet, statt mit einem Fehler die Aufgabe abzubrechen
         var reader = AdminBridge.OpenShared(AdminBridge.StatusFile);
-        _ = Task.Delay(300).ContinueWith(_ => reader.Dispose());
+        // eigener Thread: auf einem ausgelasteten Bau-Rechner käme ein Task aus dem Pool womöglich erst nach den Wiederholungen dran
+        new Thread(() =>
+        {
+            Thread.Sleep(300);
+            reader.Dispose();
+        }) { IsBackground = true }.Start();
         AdminBridge.WriteStatus("Test-Lesen", new AdminState { Phase = AdminPhase.Done });
         Assert.Equal(AdminPhase.Done, AdminBridge.ReadStatus()["Test-Lesen"].Phase);
     }
