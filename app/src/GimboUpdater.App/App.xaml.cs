@@ -118,7 +118,8 @@ public partial class App : Application
     private static async Task FirstCheckAsync(Task admin)
     {
         await admin;
-        await Vm.CheckAsync(manual: false);
+        // „Aus“: keine Suche von selbst, nur „Jetzt prüfen“
+        if (Vm.Settings.Mode != UpdateMode.Off) await Vm.CheckAsync(manual: false);
     }
 
     private static int Try(Action a)
