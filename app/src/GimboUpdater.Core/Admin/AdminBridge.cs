@@ -118,8 +118,11 @@ public static class AdminBridge
         try
         {
             if (File.Exists(StatusFile))
-                return JsonSerializer.Deserialize<Dictionary<string, AdminState>>(File.ReadAllText(StatusFile), Json)
+            {
+                using var fs = OpenShared(StatusFile);
+                return JsonSerializer.Deserialize<Dictionary<string, AdminState>>(fs, Json)
                        ?? new Dictionary<string, AdminState>(StringComparer.OrdinalIgnoreCase);
+            }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -127,20 +130,36 @@ public static class AdminBridge
         return new Dictionary<string, AdminState>(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Lesen, ohne der Aufgabe das Ersetzen der Datei zu versperren (die Oberfläche liest jede halbe Sekunde).</summary>
+    internal static FileStream OpenShared(string file) => new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     private static readonly object StatusLock = new();
 
+    /// <summary>Schreibt den Stand einer App. Klappt es auch nach einigen Versuchen nicht, geht nur diese Meldung verloren, nie die Installation.</summary>
     public static void WriteStatus(string repo, AdminState state)
     {
         lock (StatusLock)
         {
-            var all = ReadStatus();
-            state.At = DateTime.UtcNow;
-            all[repo] = state;
-            // alte Einträge (über einen Tag) fallen weg
-            foreach (var k in all.Where(kv => kv.Value.At < DateTime.UtcNow.AddDays(-1)).Select(kv => kv.Key).ToList()) all.Remove(k);
-            var tmp = StatusFile + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(all, Json));
-            File.Move(tmp, StatusFile, true);
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    var all = ReadStatus();
+                    state.At = DateTime.UtcNow;
+                    all[repo] = state;
+                    // alte Einträge (über einen Tag) fallen weg
+                    foreach (var k in all.Where(kv => kv.Value.At < DateTime.UtcNow.AddDays(-1)).Select(kv => kv.Key).ToList()) all.Remove(k);
+                    var tmp = StatusFile + ".tmp";
+                    File.WriteAllText(tmp, JsonSerializer.Serialize(all, Json));
+                    File.Move(tmp, StatusFile, true);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt >= 10) return;
+                    Thread.Sleep(100);
+                }
+            }
         }
     }
 

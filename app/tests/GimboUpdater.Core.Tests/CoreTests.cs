@@ -314,6 +314,17 @@ public class AdminTests
     }
 
     [Fact]
+    public void StatusCanBeReplacedWhileTheUiReadsIt()
+    {
+        AdminBridge.WriteStatus("Test-Lesen", new AdminState { Phase = AdminPhase.Downloading });
+        // die Oberfläche hält die Datei kurz offen: Schreiben wartet, statt mit einem Fehler die Aufgabe abzubrechen
+        var reader = AdminBridge.OpenShared(AdminBridge.StatusFile);
+        _ = Task.Delay(300).ContinueWith(_ => reader.Dispose());
+        AdminBridge.WriteStatus("Test-Lesen", new AdminState { Phase = AdminPhase.Done });
+        Assert.Equal(AdminPhase.Done, AdminBridge.ReadStatus()["Test-Lesen"].Phase);
+    }
+
+    [Fact]
     public void StatusLivesInTheProgramFolder() =>
         Assert.Equal(Path.Combine(AppContext.BaseDirectory, "status.json"), AdminBridge.StatusFile);
 
