@@ -12,6 +12,10 @@
 
 </div>
 
+## 1.1.0
+
+- Now also detects and updates Materialmanager, which has signed updates like the Gimbo apps
+
 ## 1.0.3
 
 <details>

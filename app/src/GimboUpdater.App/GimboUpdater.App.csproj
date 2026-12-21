@@ -11,7 +11,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>GimboUpdater</AssemblyName>
     <RootNamespace>GimboUpdater.App</RootNamespace>
-    <Version>1.0.3</Version>
+    <Version>1.1.0</Version>
     <InformationalVersion>$(Version)</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>Gimbo Updater</Product>
