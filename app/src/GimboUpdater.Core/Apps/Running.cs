@@ -29,6 +29,34 @@ public static class Running
         return list;
     }
 
+    /// <summary>
+    /// Bittet die App, sich zu beenden, wie Windows beim Abmelden (Restart Manager, ohne Zwang: wer nicht will, bleibt offen).
+    /// Für die Admin-Aufgabe: die läuft als SYSTEM in einer anderen Sitzung und kann Fenster des Benutzers nicht erreichen.
+    /// </summary>
+    /// <returns>true, wenn danach keine Instanz mehr läuft.</returns>
+    public static bool Close(AppInfo app, Installed? inst, TimeSpan wait)
+    {
+        var files = Pids(app, inst).Select(ImagePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (files.Length == 0) return true;
+        if (RmStartSession(out var session, 0, new StringBuilder(64)) != 0) return false;
+        try
+        {
+            if (RmRegisterResources(session, (uint)files.Length, files, 0, IntPtr.Zero, 0, null) != 0) return false;
+            RmShutdown(session, 0, IntPtr.Zero);
+        }
+        finally
+        {
+            RmEndSession(session);
+        }
+        var until = DateTime.UtcNow + wait;
+        while (Is(app, inst))
+        {
+            if (DateTime.UtcNow > until) return false;
+            Thread.Sleep(250);
+        }
+        return true;
+    }
+
     public static string? ImagePath(int pid)
     {
         var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
@@ -53,4 +81,16 @@ public static class Running
 
     [DllImport("kernel32.dll")]
     private static extern bool CloseHandle(IntPtr h);
+
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+    private static extern int RmStartSession(out uint session, int flags, StringBuilder key);
+
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+    private static extern int RmRegisterResources(uint session, uint files, string[] fileNames, uint apps, IntPtr applications, uint services, string[]? serviceNames);
+
+    [DllImport("rstrtmgr.dll")]
+    private static extern int RmShutdown(uint session, uint flags, IntPtr status);
+
+    [DllImport("rstrtmgr.dll")]
+    private static extern int RmEndSession(uint session);
 }

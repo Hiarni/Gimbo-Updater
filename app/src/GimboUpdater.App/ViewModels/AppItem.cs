@@ -62,6 +62,9 @@ public sealed partial class AppItem : ObservableObject
     /// <summary>Lief die App, als „Jetzt“ sie zum Installieren geschlossen hat? Dann danach wieder starten.</summary>
     public bool RestartAfter { get; set; }
 
+    /// <summary>Wartet auf Wunsch des Benutzers (Klick), nicht nur automatisch: dann darf es danach auch mit UAC-Abfrage weitergehen.</summary>
+    public bool UserWait { get; set; }
+
     public CancellationTokenSource? Cancel { get; set; }
 
     public bool IsInstalled => Installed is not null;

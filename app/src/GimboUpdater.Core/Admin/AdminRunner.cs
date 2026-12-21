@@ -30,17 +30,16 @@ public static class AdminRunner
             {
                 var requests = AdminBridge.TakeRequests();
                 if (requests.Count == 0) break;
-                var force = requests.Where(r => r.Force).SelectMany(r => r.Apps).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 foreach (var repo in requests.SelectMany(r => r.Apps).Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     if (Catalog.Find(repo) is not { } app) continue;
                     // Selbst-Update zuletzt: das Setup beendet auch diesen Prozess
                     if (app.IsSelf) continue;
-                    await OneAsync(client, http, app, force.Contains(repo), downloads, ct);
+                    await OneAsync(client, http, app, downloads, ct);
                 }
                 if (requests.SelectMany(r => r.Apps).Any(r => r.Equals(Catalog.SelfRepo, StringComparison.OrdinalIgnoreCase)))
                 {
-                    await OneAsync(client, http, Catalog.Find(Catalog.SelfRepo)!, true, downloads, ct);
+                    await OneAsync(client, http, Catalog.Find(Catalog.SelfRepo)!, downloads, ct);
                     break;
                 }
             }
@@ -53,7 +52,7 @@ public static class AdminRunner
         }
     }
 
-    private static async Task OneAsync(ReleaseClient client, HttpClient http, AppInfo app, bool force, string downloads, CancellationToken ct)
+    private static async Task OneAsync(ReleaseClient client, HttpClient http, AppInfo app, string downloads, CancellationToken ct)
     {
         var state = new AdminState { Phase = AdminPhase.Queued };
         void Set(AdminPhase phase, string? message = null)
@@ -79,7 +78,9 @@ public static class AdminRunner
             }
             state.Version = release.VersionText;
             Installer.CheckTrust(app, release);
-            if (!force && !app.IsSelf && Running.Is(app, inst))
+            // läuft sie, wartet das Update: schließen kann sie nur die Oberfläche in der Sitzung des Benutzers, nie die Aufgabe
+            // (sonst könnte jeder angemeldete Benutzer die Apps eines anderen beenden lassen)
+            if (!app.IsSelf && Running.Is(app, inst))
             {
                 Set(AdminPhase.Waiting);
                 return;

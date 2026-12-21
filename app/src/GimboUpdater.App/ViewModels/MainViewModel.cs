@@ -183,7 +183,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         // wartende Apps: geschlossen? dann jetzt installieren
         foreach (var i in Items.Where(i => i.State == ItemState.Waiting).ToList())
-            if (!Running.Is(i.Info, i.Installed)) await InstallAsync(i, force: false, automatic: true);
+            if (!Running.Is(i.Info, i.Installed) && (i.UserWait || Quiet(i))) await InstallAsync(i, force: false, automatic: true);
         if (Settings.Mode == UpdateMode.Off || IsChecking) return;
         if (Settings.LastCheck is null || DateTime.Now - Settings.LastCheck.Value >= TimeSpan.FromHours(Settings.CheckHours))
             await CheckAsync();
@@ -281,9 +281,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (item.Installed is not { } inst || item.Release is not { } release || item.IsBusy || _demo) return;
         var running = Running.Is(item.Info, inst);
+        var userWait = !automatic || item.UserWait;
         if (running && !force && !item.Info.IsSelf)
         {
             item.State = ItemState.Waiting;
+            item.UserWait = userWait;
             Regroup();
             return;
         }
@@ -292,14 +294,34 @@ public sealed partial class MainViewModel : ObservableObject
         {
             item.Error = null;
             item.RestartAfter = running && !item.Info.IsSelf;
-            if (inst.PerMachine && AdminReady)
+            var viaTask = inst.PerMachine && AdminReady;
+            if (viaTask && item.Info.IsSelf)
             {
-                if (item.Info.IsSelf) RestartWhenInstalled(item.Info, release.VersionText);
-                await ViaTaskAsync(item, force);
+                RestartWhenInstalled(item.Info, release.VersionText);
+                try
+                {
+                    await ViaTaskAsync(item);
+                }
+                finally
+                {
+                    if (!(item.State == ItemState.Installing && item.Error is null)) StopWatcher();
+                }
+            }
+            else if (viaTask)
+            {
+                // die Aufgabe (SYSTEM, andere Sitzung) erreicht die Fenster der App nicht: hier höflich schließen;
+                // will sie nicht (z. B. ungespeicherte Arbeit), wartet das Update, bis sie zu ist
+                if (running && !await Task.Run(() => Running.Close(item.Info, inst, TimeSpan.FromSeconds(15)))) item.State = ItemState.Waiting;
+                else await ViaTaskAsync(item);
             }
             else await DirectAsync(item, release, elevate: inst.PerMachine);
-            // eigenes Update: das Setup beendet dieses Programm gleich und startet die neue Fassung
-            if (item.Info.IsSelf && item.State == ItemState.Installing && item.Error is null) return;
+            // eigenes Update: das Setup ersetzt gleich dieses Programm. Über die Aufgabe beendet es sich selbst (das Setup als SYSTEM
+            // erreicht es nicht), der Wächter startet danach die neue Fassung; per UAC schließt und startet das Setup es selbst.
+            if (item.Info.IsSelf && item.State == ItemState.Installing && item.Error is null)
+            {
+                if (viaTask) App.Quit();
+                return;
+            }
             item.Installed = Detector.Find(item.Info);
             var ok = item.Installed is { } now && now.Version >= release.Version;
             if (ok)
@@ -332,6 +354,7 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             item.Cancel = null;
+            item.UserWait = item.State == ItemState.Waiting && userWait;
             item.Refresh();
             _installLock.Release();
             Regroup();
@@ -368,19 +391,25 @@ public sealed partial class MainViewModel : ObservableObject
     /// neu starten. Das übernimmt ein kleiner Wächter außerhalb des Programmordners (das Setup beendet alles darin): sobald
     /// die neue Version eingetragen ist, startet er sie im Infobereich; nach 20 Minuten gibt er auf.
     /// </summary>
+    private static Process? _watcher;
+
     private static void RestartWhenInstalled(AppInfo self, string version)
     {
+        StopWatcher();
         if (Environment.ProcessPath is not { } exe) return;
         static string Q(string s) => "'" + s.Replace("'", "''") + "'";
-        var script = $"$k={Q(@"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + self.UninstallKey)}; $end=(Get-Date).AddMinutes(20); " +
+        // klappt das Update nicht, startet nach 10 Minuten wieder die alte Fassung; nie eine zweite in derselben Sitzung
+        var script = $"$k={Q(@"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + self.UninstallKey)}; $end=(Get-Date).AddMinutes(10); " +
                      "while ((Get-Date) -lt $end) { Start-Sleep -Seconds 3; " +
-                     $"if ((Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).DisplayVersion -eq {Q(version)}) " +
-                     $"{{ Start-Sleep -Seconds 5; Start-Process -FilePath {Q(exe)} -ArgumentList '--tray'; break }} }}";
+                     $"if ((Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).DisplayVersion -eq {Q(version)}) {{ Start-Sleep -Seconds 5; break }} }} " +
+                     "$me=(Get-Process -Id $PID).SessionId; " +
+                     $"if (-not (Get-Process -Name {Q(Path.GetFileNameWithoutExtension(exe))} -ErrorAction SilentlyContinue | Where-Object SessionId -eq $me)) " +
+                     $"{{ Start-Process -FilePath {Q(exe)} -ArgumentList '--tray' }}";
         var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe")) { UseShellExecute = false, CreateNoWindow = true };
         foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script }) psi.ArgumentList.Add(a);
         try
         {
-            Process.Start(psi)?.Dispose();
+            _watcher = Process.Start(psi);
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -388,13 +417,27 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>Wächter beenden, wenn das eigene Update gar nicht erst installiert wird (sonst startete er später eine zweite Instanz).</summary>
+    private static void StopWatcher()
+    {
+        try
+        {
+            if (_watcher is { HasExited: false }) _watcher.Kill();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+        }
+        _watcher?.Dispose();
+        _watcher = null;
+    }
+
     /// <summary>Mit der Admin-Aufgabe: Auftrag ablegen, Aufgabe starten, ihren Stand verfolgen.</summary>
-    private async Task ViaTaskAsync(AppItem item, bool force)
+    private async Task ViaTaskAsync(AppItem item)
     {
         var since = DateTime.UtcNow.AddSeconds(-1);
         item.State = ItemState.Downloading;
         item.ProgressText = L.T("wartet auf die Admin-Aufgabe …", "waiting for the admin task …");
-        AdminBridge.Request(new AdminRequest { Apps = [item.Repo], Force = force });
+        AdminBridge.Request(new AdminRequest { Apps = [item.Repo] });
         if (!await Task.Run(AdminBridge.Run))
         {
             AdminReady = false;

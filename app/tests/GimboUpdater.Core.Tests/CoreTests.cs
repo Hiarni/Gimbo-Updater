@@ -276,7 +276,6 @@ public class AdminTests
 
             var r = Assert.Single(list);
             Assert.Equal(["Gimbo-Wall"], r.Apps);
-            Assert.True(r.Force);
             Assert.Equal(["4.txt"], Directory.GetFiles(dir).Select(Path.GetFileName));
         }
         finally
@@ -432,6 +431,40 @@ public class InstallerTests
         finally
         {
             p.Kill();
+        }
+    }
+}
+
+public class RunningTests
+{
+    [Fact]
+    public void CloseAsksAWindowAppToQuit()
+    {
+        // eine kleine Windows-App als Kopie in einem eigenen Ordner, damit nur diese Instanz gemeint ist
+        var dir = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var exe = Path.Combine(dir, "gimbotestapp.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), exe);
+        var app = Catalog.Find("Gimbo-Wall")! with { ExeNames = ["gimbotestapp.exe"] };
+        var inst = new Installed(new Version(1, 0, 0), dir, exe, false);
+        using var p = System.Diagnostics.Process.Start(exe, "-NoProfile -Command \"Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::Run((New-Object System.Windows.Forms.Form))\"")!;
+        try
+        {
+            var start = DateTime.UtcNow;
+            while (p.MainWindowHandle == IntPtr.Zero && DateTime.UtcNow - start < TimeSpan.FromSeconds(20))
+            {
+                Thread.Sleep(200);
+                p.Refresh();
+            }
+            Assert.True(Running.Is(app, inst));
+            Assert.True(Running.Close(app, inst, TimeSpan.FromSeconds(10)));
+            Assert.True(p.WaitForExit(5000));
+        }
+        finally
+        {
+            if (!p.HasExited) p.Kill();
+            p.WaitForExit(5000);
+            Directory.Delete(dir, true);
         }
     }
 }

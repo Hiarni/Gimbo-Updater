@@ -33,9 +33,6 @@ public sealed class AdminState
 public sealed class AdminRequest
 {
     public List<string> Apps { get; set; } = [];
-
-    /// <summary>Auch installieren, wenn die App gerade läuft (das Setup schließt sie).</summary>
-    public bool Force { get; set; }
 }
 
 /// <summary>
