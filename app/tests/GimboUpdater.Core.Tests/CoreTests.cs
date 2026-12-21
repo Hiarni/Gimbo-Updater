@@ -311,7 +311,7 @@ public class AdminTests
     }
 
     [Fact]
-    public void TakeRequestsSkipsEmptyNamesAndDeletesReadOnlyFiles()
+    public void TakeRequestsSkipsEmptyNamesAndTakesReadOnlyFilesOnce()
     {
         var root = TempDir();
         var dir = Path.Combine(root, "requests");
@@ -326,7 +326,9 @@ public class AdminTests
             var list = AdminBridge.TakeRequests(dir);
 
             Assert.Equal(["Gimbo-Wall", "Gimbo-Backup"], list.SelectMany(r => r.Apps));
-            Assert.Empty(Directory.GetFiles(dir));
+            // die Aufgabe ändert keine Attribute fremder Dateien: die schreibgeschützte bleibt, zählt aber nur einmal
+            Assert.Equal(["3.json"], Directory.GetFiles(dir).Select(Path.GetFileName));
+            Assert.Empty(AdminBridge.TakeRequests(dir));
         }
         finally
         {

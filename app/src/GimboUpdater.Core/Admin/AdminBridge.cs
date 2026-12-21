@@ -85,54 +85,43 @@ public static class AdminBridge
     {
         var list = new List<AdminRequest>();
         if (!IsPlainDir(dir) || !IsPlainDir(Path.GetDirectoryName(dir)!)) return list;
-        foreach (var f in Directory.GetFiles(dir, "*.json").Order(StringComparer.Ordinal))
+        string[] files;
+        try
         {
-            AdminRequest? r = null;
-            try
-            {
-                if (new FileInfo(f).Length < 4096) r = JsonSerializer.Deserialize<AdminRequest>(File.ReadAllText(f), Json);
-            }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
-            {
-            }
-            // nur was sich auch löschen lässt: sonst käme derselbe Auftrag in jeder Runde wieder
-            try
-            {
-                File.SetAttributes(f, FileAttributes.Normal);
-                File.Delete(f);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
-            if (r?.Apps?.Where(a => !string.IsNullOrWhiteSpace(a)).ToList() is { Count: > 0 } apps) list.Add(new AdminRequest { Apps = apps });
+            files = Directory.GetFiles(dir, "*.json");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return list; // z. B. gerade neu eingerichtet
+        }
+        foreach (var f in files.Order(StringComparer.Ordinal))
+        {
+            // jede Datei einmal je Lauf, auch wenn sie sich nicht löschen lässt (schreibgeschützt, gerade offen)
+            if (!Seen.Add(f)) continue;
+            var r = ReadRequest(f);
+            try { File.Delete(f); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (r is not null) list.Add(r);
         }
         return list;
     }
 
-    /// <summary>Namen aus wartenden Aufträgen, ohne sie zu nehmen: die Aufgabe bestätigt sie, solange sie noch an etwas anderem arbeitet.</summary>
-    public static List<string> PeekRequests()
+    private static readonly HashSet<string> Seen = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Liest einen Auftrag; Verknüpfungen nicht, und die Größe zählt am geöffneten Handle (auch bei festen Links).</summary>
+    private static AdminRequest? ReadRequest(string file)
     {
-        var apps = new List<string>();
-        if (!OwnedByAdmins(DataDir) || !OwnedByAdmins(RequestDir) || !IsPlainDir(RequestDir)) return apps;
         try
         {
-            foreach (var f in Directory.GetFiles(RequestDir, "*.json"))
-            {
-                try
-                {
-                    if (new FileInfo(f).Length < 4096 && JsonSerializer.Deserialize<AdminRequest>(File.ReadAllText(f), Json)?.Apps is { } a)
-                        apps.AddRange(a.Where(x => !string.IsNullOrWhiteSpace(x)));
-                }
-                catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
-                {
-                }
-            }
+            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) return null;
+            using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (fs.Length >= 4096) return null;
+            var apps = JsonSerializer.Deserialize<AdminRequest>(fs, Json)?.Apps?.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
+            return apps is { Count: > 0 } ? new AdminRequest { Apps = apps } : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
+            return null;
         }
-        return apps;
     }
 
     private static bool IsPlainDir(string dir)
@@ -188,28 +177,41 @@ public static class AdminBridge
     /// </summary>
     internal static void SecureFolders()
     {
-        // immer frisch anlegen, gleich mit den Rechten: nie Rechte auf einen bestehenden Ordner setzen, deren Vererbung
-        // über Verknüpfungen darin auf fremde Dateien wirken könnte. Offene Aufträge gehen dabei verloren, das ist beim Einrichten egal.
+        // nie Rechte auf einen bestehenden Ordner setzen, deren Vererbung über Verknüpfungen darin auf fremde Dateien wirken könnte:
+        // schon gesicherte Ordner bleiben, wie sie sind, alles andere wird frisch angelegt
         Claim(DataDir, DataAcl());
         Claim(RequestDir, RequestAcl());
     }
 
     /// <summary>
-    /// Schiebt einen bestehenden Ordner beiseite und legt ihn neu an, gleich mit <paramref name="acl"/>. Danach ist er ein echter
-    /// Ordner, der Administratoren gehört und den kein Benutzer mehr ersetzen kann; legt ein Benutzer ihn dazwischen selbst an,
+    /// Danach ist <paramref name="dir"/> ein echter Ordner, der Administratoren gehört und eigene Rechte hat; den kann kein Benutzer
+    /// mehr ersetzen. Ist er das schon, bleibt er unberührt (so stört auch ein offenes Fenster darin nicht). Sonst wird er
+    /// beiseitegeschoben und gleich mit <paramref name="acl"/> neu angelegt; legt ein Benutzer ihn dazwischen selbst an,
     /// bricht das Einrichten ab.
     /// </summary>
     private static void Claim(string dir, DirectorySecurity acl)
     {
-        if (Directory.Exists(dir) || File.Exists(dir))
+        var info = new DirectoryInfo(dir);
+        if (info.Exists && !info.Attributes.HasFlag(FileAttributes.ReparsePoint) && OwnedByAdmins(dir) && info.GetAccessControl().AreAccessRulesProtected)
+            return;
+        if (info.Exists || File.Exists(dir))
         {
-            // Verschieben geht immer (Administratoren dürfen in ProgramData löschen), Löschen des Inhalts vielleicht nicht
+            // Verschieben geht immer (Administratoren dürfen in ProgramData löschen). Gelöscht wird nur, was leer ist:
+            // rekursiv in einem Baum, den ein Benutzer gebaut hat, ließe sich das Löschen über Verknüpfungen umlenken
             var aside = dir + ".alt-" + Guid.NewGuid().ToString("N")[..8];
-            Directory.Move(dir, aside);
-            try { Directory.Delete(aside, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            if (info.Exists) Directory.Move(dir, aside);
+            else File.Move(dir, aside);
+            try
+            {
+                if (info.Exists) Directory.Delete(aside, false);
+                else File.Delete(aside);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
         }
         new DirectoryInfo(dir).Create(acl);
-        var info = new DirectoryInfo(dir);
+        info = new DirectoryInfo(dir);
         if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !OwnedByAdmins(dir))
             throw new SecurityException($"{dir} could not be secured.");
     }

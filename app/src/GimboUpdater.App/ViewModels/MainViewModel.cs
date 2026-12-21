@@ -391,6 +391,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task DirectAsync(AppItem item, Release release, bool elevate)
     {
         item.Cancel = new CancellationTokenSource();
+        item.ProgressText = "";
         item.State = ItemState.Downloading;
         var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
             new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
@@ -458,10 +459,15 @@ public sealed partial class MainViewModel : ObservableObject
         while (DateTime.UtcNow < stop)
         {
             await Task.Delay(500);
-            if (!AdminBridge.ReadStatus().TryGetValue(item.Repo, out var s) || s.At < since)
+            var status = AdminBridge.ReadStatus();
+            if (!status.TryGetValue(item.Repo, out var s) || s.At < since)
             {
-                // nicht einmal angenommen: Aufgabe aus einer alten Einrichtung oder Ordner nicht gesichert
+                // arbeitet die Aufgabe noch an anderem (schreibt sie für irgendeine App), läuft die Frist neu
+                if (status.Values.Where(x => x.At >= since).Select(x => x.At).DefaultIfEmpty().Max() is var last && last > since)
+                    acceptBy = new[] { acceptBy, last.AddMinutes(3) }.Max();
                 if (DateTime.UtcNow < acceptBy) continue;
+                // nicht einmal angenommen: Aufgabe aus einer alten Einrichtung oder Ordner nicht gesichert. Knopf zum Einrichten zeigen.
+                AdminReady = false;
                 item.Error = L.T("Die Admin-Aufgabe nimmt keine Aufträge an. Unter Einstellungen neu einrichten.", "The admin task does not accept requests. Set it up again under Settings.");
                 return;
             }
@@ -508,6 +514,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             item.Error = null;
             item.Cancel = new CancellationTokenSource();
+            item.ProgressText = "";
             item.State = ItemState.Downloading;
             var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
                 new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);

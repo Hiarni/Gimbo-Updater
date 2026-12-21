@@ -38,7 +38,6 @@ public static class AdminRunner
                     if (Catalog.Find(repo) is not { } app) continue;
                     // Selbst-Update zuletzt: das Setup beendet auch diesen Prozess
                     if (app.IsSelf) continue;
-                    Acknowledge();
                     await OneAsync(client, http, app, downloads, ct);
                 }
                 if (requests.SelectMany(r => r.Apps).Any(r => r.Equals(Catalog.SelfRepo, StringComparison.OrdinalIgnoreCase)))
@@ -54,15 +53,6 @@ public static class AdminRunner
         {
             try { mutex.ReleaseMutex(); } catch { }
         }
-    }
-
-    /// <summary>Aufträge, die während der Arbeit dazukommen, gleich bestätigen (sonst meldet die Oberfläche nach 3 Minuten einen Fehler).</summary>
-    private static void Acknowledge()
-    {
-        var status = AdminBridge.ReadStatus();
-        foreach (var repo in AdminBridge.PeekRequests().Distinct(StringComparer.OrdinalIgnoreCase))
-            if (Catalog.Find(repo) is { } app && !(status.TryGetValue(app.Repo, out var s) && s.Phase == AdminPhase.Queued))
-                AdminBridge.WriteStatus(app.Repo, new AdminState { Phase = AdminPhase.Queued });
     }
 
     private static async Task OneAsync(ReleaseClient client, HttpClient http, AppInfo app, string downloads, CancellationToken ct)
