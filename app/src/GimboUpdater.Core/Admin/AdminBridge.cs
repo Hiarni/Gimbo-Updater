@@ -1,0 +1,207 @@
+using System.Diagnostics;
+using System.Security;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace GimboUpdater.Core.Admin;
+
+public enum AdminPhase
+{
+    Queued,
+    Downloading,
+    Installing,
+    Waiting,
+    Done,
+    Current,
+    Failed,
+}
+
+/// <summary>Stand eines Auftrags an die Admin-Aufgabe, je App.</summary>
+public sealed class AdminState
+{
+    public AdminPhase Phase { get; set; }
+    public long Done { get; set; }
+    public long Total { get; set; }
+    public string? Version { get; set; }
+    public string? Message { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>Auftrag der Oberfläche: nur Repo-Namen, die Aufgabe prüft alles selbst (Katalog, GitHub, Signatur).</summary>
+public sealed class AdminRequest
+{
+    public List<string> Apps { get; set; } = [];
+
+    /// <summary>Auch installieren, wenn die App gerade läuft (das Setup schließt sie).</summary>
+    public bool Force { get; set; }
+}
+
+/// <summary>
+/// Weg zu den Admin-Apps ohne UAC-Abfrage: eine Windows-Aufgabe „mit höchsten Rechten“ für diesen Benutzer, die die Oberfläche
+/// starten darf. Aufträge liegen unter %ProgramData%\Gimbo Updater\requests, den Stand schreibt die Aufgabe nach status.json.
+/// </summary>
+public static class AdminBridge
+{
+    public const string TaskName = @"\Gimbo Updater\Admin-Updates";
+    public const string RunArg = "--admin-run";
+    public const string RegisterArg = "--register-task";
+    public const string UnregisterArg = "--unregister-task";
+
+    public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Gimbo Updater");
+    public static string RequestDir => Path.Combine(DataDir, "requests");
+    public static string StatusFile => Path.Combine(DataDir, "status.json");
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+
+    /// <summary>Nur eine EXE unter „Programme“ darf mit Adminrechten laufen; dort kann ein Benutzer sie nicht austauschen.</summary>
+    public static bool ExeIsProtected(string exe)
+    {
+        var full = Path.GetFullPath(exe);
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
+            if (root.Length > 0 && full.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    public static bool IsRegistered() => Schtasks($"/query /tn \"{TaskName}\"") == 0;
+
+    /// <summary>Startet die Aufgabe (ohne UAC). false, wenn es sie nicht gibt oder Windows den Start ablehnt.</summary>
+    public static bool Run() => Schtasks($"/run /tn \"{TaskName}\"") == 0;
+
+    public static void Request(AdminRequest request)
+    {
+        Directory.CreateDirectory(RequestDir);
+        var file = Path.Combine(RequestDir, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}.json");
+        File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(request, Json));
+        File.Move(file + ".tmp", file);
+    }
+
+    /// <summary>Holt alle Aufträge und löscht sie; kaputte Dateien zählen nicht.</summary>
+    public static List<AdminRequest> TakeRequests()
+    {
+        var list = new List<AdminRequest>();
+        if (!Directory.Exists(RequestDir)) return list;
+        foreach (var f in Directory.GetFiles(RequestDir, "*.json").Order(StringComparer.Ordinal))
+        {
+            try
+            {
+                if (new FileInfo(f).Length < 4096 && JsonSerializer.Deserialize<AdminRequest>(File.ReadAllText(f), Json) is { } r) list.Add(r);
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            {
+            }
+            try { File.Delete(f); } catch { }
+        }
+        return list;
+    }
+
+    public static Dictionary<string, AdminState> ReadStatus()
+    {
+        try
+        {
+            if (File.Exists(StatusFile))
+                return JsonSerializer.Deserialize<Dictionary<string, AdminState>>(File.ReadAllText(StatusFile), Json)
+                       ?? new Dictionary<string, AdminState>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+        }
+        return new Dictionary<string, AdminState>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static readonly object StatusLock = new();
+
+    public static void WriteStatus(string repo, AdminState state)
+    {
+        lock (StatusLock)
+        {
+            var all = ReadStatus();
+            state.At = DateTime.UtcNow;
+            all[repo] = state;
+            // alte Einträge (über einen Tag) fallen weg
+            foreach (var k in all.Where(kv => kv.Value.At < DateTime.UtcNow.AddDays(-1)).Select(kv => kv.Key).ToList()) all.Remove(k);
+            Directory.CreateDirectory(DataDir);
+            var tmp = StatusFile + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(all, Json));
+            File.Move(tmp, StatusFile, true);
+        }
+    }
+
+    /// <summary>Legt die Aufgabe für <paramref name="user"/> an (läuft selbst mit Adminrechten, z. B. aus dem Setup).</summary>
+    public static void Register(string exe, string user)
+    {
+        if (!ExeIsProtected(exe)) throw new SecurityException("Gimbo Updater must be installed under Program Files to register the admin task.");
+        Directory.CreateDirectory(RequestDir);
+        var xml = TaskXml(exe, user);
+        var file = Path.Combine(Path.GetTempPath(), $"gimbo-updater-task-{Guid.NewGuid():N}.xml");
+        File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
+        try
+        {
+            var code = Schtasks($"/create /tn \"{TaskName}\" /xml \"{file}\" /f");
+            if (code != 0) throw new InvalidOperationException($"schtasks /create: exit code {code}");
+        }
+        finally
+        {
+            try { File.Delete(file); } catch { }
+        }
+    }
+
+    public static void Unregister() => Schtasks($"/delete /tn \"{TaskName}\" /f");
+
+    /// <summary>Kein Auslöser: die Aufgabe läuft nur, wenn die Oberfläche sie startet; Prozess ohne Fenster, höchstens eine Stunde.</summary>
+    public static string TaskXml(string exe, string user) => $"""
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <RegistrationInfo>
+            <Author>Gimbo Updater</Author>
+            <Description>Installiert signierte Updates von Gimbo-Apps unter „Programme“, wenn Gimbo Updater darum bittet.</Description>
+          </RegistrationInfo>
+          <Principals>
+            <Principal id="Author">
+              <UserId>{SecurityElement.Escape(user)}</UserId>
+              <LogonType>InteractiveToken</LogonType>
+              <RunLevel>HighestAvailable</RunLevel>
+            </Principal>
+          </Principals>
+          <Settings>
+            <MultipleInstancesPolicy>Queue</MultipleInstancesPolicy>
+            <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+            <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+            <AllowHardTerminate>true</AllowHardTerminate>
+            <StartWhenAvailable>false</StartWhenAvailable>
+            <AllowStartOnDemand>true</AllowStartOnDemand>
+            <Enabled>true</Enabled>
+            <Hidden>true</Hidden>
+            <ExecutionTimeLimit>PT1H</ExecutionTimeLimit>
+            <Priority>7</Priority>
+          </Settings>
+          <Actions Context="Author">
+            <Exec>
+              <Command>"{SecurityElement.Escape(exe)}"</Command>
+              <Arguments>{RunArg}</Arguments>
+            </Exec>
+          </Actions>
+        </Task>
+        """;
+
+    private static int Schtasks(string args)
+    {
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            });
+            if (p is null) return -1;
+            p.StandardOutput.ReadToEnd();
+            p.StandardError.ReadToEnd();
+            return p.WaitForExit(30000) ? p.ExitCode : -1;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return -1;
+        }
+    }
+}

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GimboUpdater.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GimboUpdater.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- eingebauter Changelog (Util/Changelog.cs); beim englischen WithCulture="false", sonst landet er wegen „.en.“ in einer Satelliten-DLL -->
+    <EmbeddedResource Include="..\..\..\CHANGELOG.md" LogicalName="Changelog.de.md" />
+    <EmbeddedResource Include="..\..\..\CHANGELOG.en.md" LogicalName="Changelog.en.md" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+
+</Project>

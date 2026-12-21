@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>GimboUpdater</AssemblyName>
+    <RootNamespace>GimboUpdater.App</RootNamespace>
+    <Version>0.1.0</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Gimbo Updater</Product>
+    <AssemblyTitle>Gimbo Updater</AssemblyTitle>
+    <Company>Hiarni</Company>
+    <Copyright>Copyright © 2026 Hiarni</Copyright>
+    <ApplicationIcon>Assets\GimboUpdater.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WinForms nur für das Infobereich-Symbol; WPF0001: eingebautes Fluent-Design (ThemeMode) ist noch als Vorschau markiert -->
+    <NoWarn>$(NoWarn);WFO0003;WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\GimboUpdater.ico" />
+    <Resource Include="Assets\icon-32.png" />
+    <Resource Include="Assets\icon-256.png" />
+    <Resource Include="Assets\apps\*.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GimboUpdater.Core\GimboUpdater.Core.csproj" />
+  </ItemGroup>
+
+</Project>

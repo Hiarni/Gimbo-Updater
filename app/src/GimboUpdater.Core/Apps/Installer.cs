@@ -1,0 +1,131 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using GimboUpdater.Core.Util;
+
+namespace GimboUpdater.Core.Apps;
+
+/// <summary>Setup laden, Signatur und Prüfsumme prüfen, ausführen. Ohne gültige Gimbo-Signatur wird nichts geladen.</summary>
+public static class Installer
+{
+    /// <summary>Lädt das Setup nach <paramref name="folder"/> und prüft es; gibt den Pfad der fertigen, geprüften Datei zurück.</summary>
+    /// <param name="progress">Geladene und gesamte Bytes.</param>
+    public static async Task<string> DownloadAsync(HttpClient http, AppInfo app, Release release, string folder,
+        IProgress<(long Done, long Total)>? progress = null, CancellationToken ct = default)
+    {
+        CheckTrust(app, release);
+        Directory.CreateDirectory(folder);
+        var target = Path.Combine(folder, release.AssetName);
+        // schon geladen und unverändert? (z. B. nach „wartet aufs Schließen“)
+        if (File.Exists(target) && await HashAsync(target, ct).ConfigureAwait(false) == release.Sha256) return target;
+        var part = target + ".part";
+        try
+        {
+            using (var resp = await http.GetAsync(release.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            {
+                resp.EnsureSuccessStatusCode();
+                var total = resp.Content.Headers.ContentLength ?? release.Size;
+                await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                await using var dst = File.Create(part);
+                var buf = new byte[81920];
+                long got = 0;
+                int n;
+                var last = Stopwatch.StartNew();
+                while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
+                    got += n;
+                    if (last.ElapsedMilliseconds > 150)
+                    {
+                        progress?.Report((got, total));
+                        last.Restart();
+                    }
+                }
+                progress?.Report((got, total));
+            }
+            if (await HashAsync(part, ct).ConfigureAwait(false) != release.Sha256)
+                throw new InvalidOperationException(L.T("Das geladene Setup ist beschädigt (Prüfsumme stimmt nicht). Es wurde nichts installiert.",
+                                                        "The downloaded setup is damaged (checksum mismatch). Nothing was installed."));
+            File.Move(part, target, true);
+            return target;
+        }
+        finally
+        {
+            TryDelete(part);
+        }
+    }
+
+    /// <summary>Nur Setups, deren Prüfsumme mit dem Gimbo-Schlüssel signiert ist, von GitHub über https, aus dem Repo der App.</summary>
+    public static void CheckTrust(AppInfo app, Release release)
+    {
+        if (!release.Signed || release.Sha256 is not { Length: 64 })
+            throw new InvalidOperationException(L.T($"{app.Name} {release.VersionText} hat keine gültige Gimbo-Signatur und wird darum nicht installiert.",
+                                                    $"{app.Name} {release.VersionText} has no valid Gimbo signature and is therefore not installed."));
+        var u = release.AssetUrl;
+        if (u.Scheme != Uri.UriSchemeHttps || !u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+            || !u.AbsolutePath.StartsWith($"/{app.Owner}/{app.Repo}/releases/download/", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(L.T("Die Download-Adresse gehört nicht zum Repo der App.", "The download address does not belong to the app's repository."));
+    }
+
+    /// <summary>Prüft die Datei unmittelbar vor dem Start noch einmal und führt das Setup still aus.</summary>
+    /// <returns>Exit-Code des Setups (0 = installiert).</returns>
+    public static async Task<int> RunSilentAsync(AppInfo app, Release release, string setup, CancellationToken ct = default)
+    {
+        await VerifyAsync(release, setup, ct).ConfigureAwait(false);
+        var psi = new ProcessStartInfo(setup, app.SilentArgs) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(setup)! };
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Setup did not start");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(15));
+        await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+        return p.ExitCode;
+    }
+
+    /// <summary>Neue App: Setup mit seinen Fenstern (es fragt selbst nach Adminrechten, wenn es sie braucht).</summary>
+    public static async Task<int> RunInteractiveAsync(Release release, string setup, CancellationToken ct = default)
+    {
+        await VerifyAsync(release, setup, ct).ConfigureAwait(false);
+        using var p = Process.Start(new ProcessStartInfo(setup) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(setup)! })
+                      ?? throw new InvalidOperationException("Setup did not start");
+        await p.WaitForExitAsync(ct).ConfigureAwait(false);
+        return p.ExitCode;
+    }
+
+    public static async Task VerifyAsync(Release release, string setup, CancellationToken ct = default)
+    {
+        if (release.Sha256 is not { Length: 64 } || await HashAsync(setup, ct).ConfigureAwait(false) != release.Sha256)
+            throw new InvalidOperationException(L.T("Das Setup wurde nach dem Laden verändert. Es wurde nichts installiert.",
+                                                    "The setup was changed after downloading. Nothing was installed."));
+    }
+
+    public static async Task<string> HashAsync(string file, CancellationToken ct = default)
+    {
+        await using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(await SHA256.HashDataAsync(fs, ct).ConfigureAwait(false)).ToLowerInvariant();
+    }
+
+    /// <summary>Alte Setups im Download-Ordner aufräumen (älter als einen Tag).</summary>
+    public static void Cleanup(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            foreach (var f in Directory.GetFiles(folder))
+                if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1)) TryDelete(f);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public static string SizeText(long bytes) => bytes switch
+    {
+        >= 1L << 30 => (bytes / (double)(1L << 30)).ToString("0.0", L.Culture) + " GB",
+        >= 1L << 20 => (bytes / (double)(1L << 20)).ToString("0.0", L.Culture) + " MB",
+        >= 1L << 10 => (bytes / 1024.0).ToString("0", L.Culture) + " KB",
+        _ => bytes + " B",
+    };
+
+    private static void TryDelete(string f)
+    {
+        try { if (File.Exists(f)) File.Delete(f); } catch { }
+    }
+}

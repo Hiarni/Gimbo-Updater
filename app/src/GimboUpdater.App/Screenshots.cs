@@ -1,0 +1,116 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using GimboUpdater.App.ViewModels;
+using GimboUpdater.Core.Apps;
+using GimboUpdater.Core.Settings;
+using GimboUpdater.Core.Util;
+
+namespace GimboUpdater.App;
+
+/// <summary>--screenshots &lt;Ordner&gt; [--lang en] [--theme light]: Beispieldaten, Fenster und Karte als PNG, dann Ende.</summary>
+internal static class Screenshots
+{
+    public static async Task RunAsync(string folder)
+    {
+        App.Vm.SetDemo(Fill);
+        var w = (MainWindow)Application.Current.MainWindow!;
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Left = 40;
+        w.Top = 40;
+        w.Width = 1080;
+        w.Height = 760;
+        w.Show();
+        await Settle();
+        await Shoot(w, Path.Combine(folder, "apps.png"));
+        w.ShowPage("settings");
+        await Settle();
+        await Shoot(w, Path.Combine(folder, "settings.png"));
+
+        var flyout = new Flyout();
+        TrayPane.Pinned = true;
+        flyout.Show();
+        await Settle();
+        await Shoot(flyout, Path.Combine(folder, "flyout.png"));
+        flyout.CloseOnce();
+
+        var menu = new TrayMenu();
+        menu.Show();
+        await Settle();
+        await Shoot(menu, Path.Combine(folder, "menu.png"));
+        menu.CloseOnce();
+        App.Quit();
+    }
+
+    private static void Fill(MainViewModel vm)
+    {
+        var s = vm.Settings;
+        s.LastCheck = DateTime.Today.AddHours(9).AddMinutes(41);
+        s.Mode = UpdateMode.Notify;
+        s.History.Add(new HistoryEntry { Repo = "Gimbo-Air", Version = "1.2.0", At = DateTime.Today.AddDays(-1).AddHours(18).AddMinutes(12) });
+        s.History.Add(new HistoryEntry { Repo = "Gimbo-Viewer", Version = "1.1.0", At = DateTime.Today.AddDays(-3).AddHours(10).AddMinutes(5) });
+
+        void Set(string repo, string? have, string latest, long size, bool perMachine, params string[] news)
+        {
+            var item = vm.Items.First(i => i.Repo == repo);
+            if (have is not null) item.Installed = new Installed(Versions.Parse(have)!, @"C:\Program Files\" + item.Name, @"C:\Program Files\" + item.Name + @"\" + item.Info.ExeNames[0], perMachine);
+            item.Release = new Release(Versions.Parse(latest)!, "v" + latest, $"{repo}-Setup-v{latest}.exe", new Uri("https://github.com/"), size, null, true,
+                news, item.Info.RepoUrl, DateTimeOffset.Now);
+            item.Settle();
+        }
+
+        var de = L.German;
+        Set("Gimbo-Backup", "2.8.0", "2.9.0", 48_300_000, true,
+            de ? "Sicherungen lassen sich jetzt pausieren und später fortsetzen" : "Backups can now be paused and resumed later",
+            de ? "Neue Übersicht mit freiem Platz je Ziel" : "New overview with free space per target",
+            de ? "Schnellerer Vergleich großer Ordner" : "Faster comparison of large folders");
+        Set("Gimbo-Converter", "4.0.5", "4.1.0", 61_200_000, false,
+            de ? "Bilder in AVIF umwandeln" : "Convert images to AVIF");
+        Set("Gimbo-Viewer", "1.1.0", "1.2.0", 39_800_000, false,
+            de ? "Diashow mit Überblendung" : "Slideshow with crossfade");
+        Set("Gimbo-Wall", "3.2.1", "3.2.1", 0, true);
+        Set("Gimbo-Defragger", "3.0.4", "3.0.4", 0, true);
+        Set("Gimbo-Air", "1.2.0", "1.2.0", 0, false);
+        Set("Gimbo-Updater", "0.1.0", "0.1.0", 0, true);
+        Set("Gimbo-Covery", null, "1.0.2", 0, true);
+        Set("Gimbo-Bench", null, "1.3.0", 0, false);
+        Set("Gimbo-Audioman", null, "1.0.1", 0, false);
+        Set("Gimbo-Locker", null, "1.1.0", 0, true);
+        Set("Gimbo-Stats", null, "2.4.0", 0, false);
+        Set("GUI-for-IPBan", null, "1.5.0", 0, true);
+
+        // eine App wartet, weil sie gerade läuft
+        vm.Items.First(i => i.Repo == "Gimbo-Viewer").State = ItemState.Waiting;
+        vm.Items.First(i => i.Repo == "Gimbo-Backup").NewsOpen = true;
+    }
+
+    private static async Task Settle()
+    {
+        await Task.Delay(400);
+        await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+    }
+
+    private static Task Shoot(Window w, string file)
+    {
+        var dpi = VisualTreeHelper.GetDpi(w);
+        var root = (FrameworkElement)w.Content;
+        var size = new Size(root.ActualWidth, root.ActualHeight);
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * dpi.DpiScaleX), (int)Math.Ceiling(size.Height * dpi.DpiScaleY),
+            96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+        // Hintergrund des Fensters mitmalen (Fluent malt ihn am Fenster, nicht am Inhalt)
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            var bg = w.Background is SolidColorBrush { Color.A: > 0 } b ? b
+                : (Brush)Application.Current.FindResource("ApplicationBackgroundBrush");
+            dc.DrawRectangle(bg, null, new Rect(size));
+            dc.DrawRectangle(new VisualBrush(root), null, new Rect(size));
+        }
+        bmp.Render(dv);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(file);
+        enc.Save(fs);
+        return Task.CompletedTask;
+    }
+}

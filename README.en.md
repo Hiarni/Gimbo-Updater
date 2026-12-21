@@ -1,0 +1,91 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <a href="README.md">Deutsch</a> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <b>English</b>
+
+<img src="docs/icon.png" width="112" alt="Gimbo Updater">
+
+# Gimbo Updater
+
+**Keeps every Gimbo app on your PC up to date, quietly from the notification area.**
+
+Finds installed Gimbo apps · checks for updates regularly · installs on click or automatically · Gimbo signature only · shows more Gimbo apps
+
+![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Updater?label=Version&color=14b8c4)
+![Windows](https://img.shields.io/badge/Windows-10%2F11-0078d4?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nd2hpdGUnPjxwYXRoIGQ9J00zIDNoMThhMSAxIDAgMCAxIDEgMXYxMmExIDEgMCAwIDEtMSAxaC03djJoM3YySDd2LTJoM3YtMkgzYTEgMSAwIDAgMS0xLTFWNGExIDEgMCAwIDEgMS0xem0xIDJ2MTBoMTZWNXonLz48L3N2Zz4%3D&logoColor=white)
+![.NET](https://img.shields.io/badge/.NET_10-WPF-512bd4?logo=dotnet&logoColor=white)
+![License](https://img.shields.io/badge/License-GPL--3.0-f5a623)
+
+[**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changes**](CHANGELOG.en.md)
+
+<sub>Windows 10/11 (64-bit) · setup or portable ZIP · runs without administrator rights, the setup enables prompt-free updates for apps under “Program Files” · German and English interface</sub>
+
+</div>
+
+![Gimbo Updater with three updates and the installed Gimbo apps](docs/screenshots/en/apps.png)
+
+## Quick start
+
+1. Run the **setup** (recommended) from [Releases](../../releases/latest). Gimbo Updater starts and stays in the notification area from then on.
+2. The list shows every installed Gimbo app with its version. New versions are at the top under **Updates**.
+3. **Update** downloads, verifies and installs silently. If you would rather not click at all, switch to **Automatic** under **Settings**.
+
+> If SmartScreen warns you: *More info* → *Run anyway*.
+
+## Features
+
+| Area | What it does |
+|---|---|
+| **Overview** | Every Gimbo app for Windows: updates, installed and current, more to install |
+| **Checking** | At start, then every hour up to once a day; asks GitHub sparingly (unchanged answers do not count) |
+| **Installing** | On click, all at once or automatically; a running app is only updated once it is closed, **Now** closes it and starts it again afterwards |
+| **Per app** | As set, automatic, notify only or ignore; a version can be skipped |
+| **What's new** | Taken from the app's changelog, right in the list |
+| **New apps** | Gimbo apps you do not have yet, with a description; **Install** opens their setup |
+| **Notification area** | Click shows a card with updates and history, right-click a menu, double-click the window |
+| **Notification** | Briefly bottom right for new versions, once per version |
+
+<p align="center">
+<img src="docs/screenshots/en/flyout.png" width="300" alt="Card at the notification area">
+&nbsp;
+<img src="docs/screenshots/en/menu.png" width="220" alt="Notification area menu">
+</p>
+
+## Which apps
+
+Gimbo Backup, Gimbo Converter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI for IPBan and Gimbo Updater itself.
+They are found through their setup's entry in Windows. Gimbo Updater does not see an app that was only unpacked from a portable ZIP.
+
+## Apps under “Program Files”
+
+Six Gimbo apps live under “Program Files” and need administrator rights to update (Wall, Backup, Defragger, Covery, Locker, GUI for IPBan).
+For them the setup creates the task `\Gimbo Updater\Admin-Updates`. Gimbo Updater itself runs without administrator rights and only hands the task the **names** of the apps.
+The task fetches release and file from GitHub itself, checks signature and checksum and installs silently. Without the task (portable ZIP) Windows asks on every such update.
+
+![Settings](docs/screenshots/en/settings.png)
+
+## What you can rely on
+
+- **Signed updates only:** an update is installed only if the Gimbo signature matches the file, the version and the checksum. Otherwise nothing changes.
+- **GitHub only:** files come exclusively from the releases of the Gimbo repos (`github.com/Hiarni/...`), over HTTPS.
+- **No interruptions:** automatic updates only install while the app is not running.
+- **Tightly limited admin rights:** the task accepts no paths, addresses or commands, only app names from the built-in list.
+- **Servers:** Gimbo Updater only talks to GitHub (`api.github.com` for checking, `github.com` for downloads). No account, no telemetry.
+- **Settings** live in `%APPDATA%\Gimbo Updater`. Uninstalling removes the task and the autostart entry, the settings stay.
+
+## License and legal
+
+- **License:** [GPL-3.0](LICENSE), without warranty. If you distribute a modified Gimbo Updater, you must publish its source code under the same license.
+- **Third-party components:** the EXE contains the .NET runtime by Microsoft (MIT) and CommunityToolkit.Mvvm (MIT), the setup is built with [Inno Setup](https://jrsoftware.org/isinfo.php); their terms apply as well.
+- **Trademarks:** Microsoft and Windows are trademarks of Microsoft, GitHub is a trademark of GitHub. Gimbo Updater is not affiliated with either.
+
+## Building
+
+```powershell
+dotnet publish app/src/GimboUpdater.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+```
+
+Needs the .NET 10 SDK. Tests: `dotnet test app/GimboUpdater.sln`. The setup is built with `ISCC /DAppVersion=<version> installer\GimboUpdater.iss`, releases are built by the workflow.
+
+---
+
+<div align="center"><sub>Made by <a href="https://github.com/Hiarni">Hiarni</a> · <a href="LICENSE">GPL-3.0</a></sub></div>

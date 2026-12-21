@@ -1,0 +1,216 @@
+<UserControl x:Class="GimboUpdater.App.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:GimboUpdater.App"
+             xmlns:b="clr-namespace:GimboUpdater.App.Behaviors"
+             Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" b:Wheel.ScrollPage="True">
+        <StackPanel MaxWidth="1000" Margin="28,14,28,24">
+            <TextBlock Text="{l:T 'Einstellungen', 'Settings'}" Style="{StaticResource PageTitle}" />
+            <Rectangle Style="{StaticResource Underline}" Margin="0,0,0,18" />
+
+            <!-- zwei Spalten wie Gimbo Air; schmal untereinander (SizeChanged) -->
+            <Grid x:Name="Cols">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition x:Name="Gap" Width="20" />
+                    <ColumnDefinition x:Name="RightCol" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel x:Name="Left">
+                    <TextBlock Text="{l:T 'UPDATES DER APPS', 'APP UPDATES'}" Style="{StaticResource Group}" Margin="4,0,0,6" />
+                    <Border Style="{StaticResource Row}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{l:T 'Updates installieren', 'Install updates'}" Style="{StaticResource Title}" />
+                                    <TextBlock Style="{StaticResource Sub}"
+                                               Text="{l:T 'Automatisch lädt nur Updates mit Gimbo-Signatur und installiert sie, sobald die App geschlossen ist. Je App einstellbar über „…“.', 'Automatic only loads updates with a Gimbo signature and installs them once the app is closed. Per app via “…”.'}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <WrapPanel Margin="34,10,0,-6">
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Mode" Content="{l:T 'Automatisch', 'Automatic'}"
+                                             IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=Auto}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Mode" Content="{l:T 'Nur Hinweis', 'Notify only'}"
+                                             IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=Notify}" />
+                                <RadioButton Style="{StaticResource Segment}" GroupName="Mode" Content="{l:T 'Aus', 'Off'}"
+                                             IsChecked="{Binding Mode, Converter={StaticResource Eq}, ConverterParameter=Off}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE823;" />
+                            <ComboBox DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      ItemsSource="{Binding HourChoices}" SelectedValue="{Binding CheckHours}" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{l:T 'Nach Updates suchen', 'Check for updates'}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:T 'beim Start und dann regelmäßig', 'at start and then regularly'}" Style="{StaticResource Sub}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xEA8F;" />
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Notify}" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{l:T 'Meldung bei neuen Updates', 'Notify about new updates'}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:T 'kurz unten rechts, je Version einmal', 'briefly bottom right, once per version'}" Style="{StaticResource Sub}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE71D;" />
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding ShowAvailable}" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{l:T 'Weitere Gimbo-Apps zeigen', 'Show more Gimbo apps'}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:T 'nicht installierte Apps zum Installieren', 'apps you do not have yet, ready to install'}" Style="{StaticResource Sub}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xEA18;" />
+                            <Button DockPanel.Dock="Right" Content="{l:T 'Einrichten', 'Set up'}" Command="{Binding SetupAdminCommand}" Padding="12,5" VerticalAlignment="Center">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AdminReady}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding AdminPossible}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{l:T 'Apps unter „Programme“', 'Apps under “Program Files”'}" Style="{StaticResource Title}" />
+                                    <Border Style="{StaticResource Chip}" Visibility="{Binding AdminReady, Converter={StaticResource Vis}}">
+                                        <TextBlock Text="{l:T 'Bereit', 'Ready'}" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding AdminText}" Style="{StaticResource Sub}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel x:Name="Right" Grid.Column="2">
+                    <TextBlock Text="{l:T 'VERHALTEN', 'BEHAVIOUR'}" Style="{StaticResource Group}" Margin="4,0,0,6" />
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" />
+                            <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Autostart}" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{l:T 'Mit Windows starten', 'Start with Windows'}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:T 'still im Infobereich', 'quietly in the notification area'}" Style="{StaticResource Sub}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE790;" />
+                            <ComboBox DockPanel.Dock="Right" MinWidth="150" VerticalAlignment="Center" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      ItemsSource="{Binding ThemeChoices}" SelectedValue="{Binding Theme}" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{l:T 'Design', 'Theme'}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:T 'hell, dunkel oder wie Windows', 'light, dark or like Windows'}" Style="{StaticResource Sub}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xF2B7;" />
+                                <ComboBox DockPanel.Dock="Right" MinWidth="150" VerticalAlignment="Center" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                          ItemsSource="{Binding LanguageChoices}" SelectedValue="{Binding Language}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{l:T 'Sprache', 'Language'}" Style="{StaticResource Title}" />
+                                    <TextBlock Text="Deutsch · English" Style="{StaticResource Sub}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <DockPanel Margin="34,8,0,0" Visibility="{Binding LanguageHint, Converter={StaticResource Vis}}">
+                                <Button DockPanel.Dock="Right" Content="{l:T 'Neu starten', 'Restart'}" Command="{Binding RestartCommand}" Padding="12,4" />
+                                <TextBlock Text="{l:T 'Gilt nach einem Neustart.', 'Takes effect after a restart.'}" Style="{StaticResource Sub}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE740;" />
+                            <Button DockPanel.Dock="Right" Content="{l:T 'Zurücksetzen', 'Reset'}" Click="OnResetWindow" Padding="12,5" VerticalAlignment="Center" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{l:T 'Fenstergröße', 'Window size'}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:T 'ursprüngliche Größe, mittig', 'original size, centred'}" Style="{StaticResource Sub}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <TextBlock Text="{l:T 'PROGRAMM-UPDATE', 'PROGRAM UPDATE'}" Style="{StaticResource Group}" />
+                    <Border Style="{StaticResource Row}" DataContext="{Binding Self}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE896;" />
+                                <Button DockPanel.Dock="Right" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}" Style="{StaticResource AccentButton}"
+                                        VerticalAlignment="Center" Visibility="{Binding ShowAccentPrimary, Converter={StaticResource Vis}}" />
+                                <Button DockPanel.Dock="Right" Content="{l:T 'Jetzt prüfen', 'Check now'}" Padding="12,5" VerticalAlignment="Center"
+                                        Command="{Binding DataContext.CheckCommand, ElementName=Cols}"
+                                        Visibility="{Binding ShowAccentPrimary, Converter={StaticResource NotVis}}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Title}">
+                                            <Run Text="Gimbo Updater" /> <Run Text="{Binding DataContext.VersionText, ElementName=Cols, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <Border Style="{StaticResource Chip}" Tag="{Binding ChipKind}">
+                                            <TextBlock Text="{Binding Chip}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Sub}">
+                                        <Run Text="{Binding OldVersion, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" /><Run Text="{Binding NewVersion, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Detail, Mode=OneWay}" />
+                                    </TextBlock>
+                                    <ProgressBar Style="{StaticResource Bar}" Value="{Binding Progress, Mode=OneWay}" Visibility="{Binding ShowProgress, Converter={StaticResource Vis}}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <StackPanel Margin="34,10,0,0" DataContext="{Binding DataContext, ElementName=Cols}">
+                                <TextBlock Text="{l:T 'Was ist neu', 'What is new'}" Style="{StaticResource Title}" />
+                                <DockPanel Margin="0,4,0,0">
+                                    <TextBlock Text="&#xE76C;" Style="{StaticResource Icon}" FontSize="10" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding LatestChange.Version}" FontWeight="Bold" FontSize="12.5" Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding LatestChange.Points[0]}" Style="{StaticResource Sub}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <Button Style="{StaticResource Link}" Content="{Binding AllChangesText}" Click="OnAllChanges" HorizontalAlignment="Left" Margin="-4,6,0,0" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Row}" Padding="16" Margin="0,8,0,8">
+                        <DockPanel>
+                            <Image Source="pack://application:,,,/Assets/icon-256.png" Width="52" Height="52" Margin="0,0,16,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontSize="16" FontWeight="SemiBold">
+                                    <Run Text="Gimbo Updater" /> <Run Text="{Binding VersionText, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Text="{l:T 'Hält alle Gimbo-Apps auf dem PC aktuell', 'Keeps every Gimbo app on your PC up to date'}" Style="{StaticResource Sub}" />
+                                <Button HorizontalAlignment="Left" Margin="0,8,0,0" Padding="10,4" Click="OnGitHub">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE943;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                        <TextBlock Text="GitHub" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,647 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GimboUpdater.App.Services;
+using GimboUpdater.Core.Admin;
+using GimboUpdater.Core.Apps;
+using GimboUpdater.Core.Settings;
+using GimboUpdater.Core.Util;
+
+namespace GimboUpdater.App.ViewModels;
+
+/// <summary>Alles, was Fenster, Karte am Infobereich und Menü zeigen: Liste der Apps, Prüfen, Installieren, Einstellungen.</summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly SettingsStore _store;
+    private readonly HttpClient _http;
+    private readonly ReleaseClient _client;
+    private readonly SemaphoreSlim _installLock = new(1, 1);
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private readonly bool _demo;
+
+    public MainViewModel(SettingsStore store, AppSettings settings, bool demo = false)
+    {
+        _store = store;
+        Settings = settings;
+        _demo = demo;
+        _http = ReleaseClient.CreateHttp(App.VersionText);
+        _client = new ReleaseClient(_http, demo ? null : store.LoadCache());
+        Items = Catalog.All.Select(a => new AppItem(this, a)).ToList();
+        foreach (var i in Items) i.PropertyChanged += OnItemChanged;
+        Self = Items.First(i => i.Info.IsSelf);
+        if (!demo)
+        {
+            _timer.Tick += async (_, _) => await TickAsync();
+            _timer.Start();
+        }
+    }
+
+    public AppSettings Settings { get; }
+    public List<AppItem> Items { get; }
+    public AppItem Self { get; }
+
+    public ObservableCollection<AppItem> Updates { get; } = [];
+    public ObservableCollection<AppItem> Current { get; } = [];
+    public ObservableCollection<AppItem> Available { get; } = [];
+
+    /// <summary>Für die Karte am Infobereich: die letzten Installationen.</summary>
+    public ObservableCollection<HistoryRow> Recent { get; } = [];
+
+    /// <summary>Neue Updates zum Melden (Titel, Text).</summary>
+    public event Action<string, string>? Announce;
+
+    [ObservableProperty]
+    private bool _isChecking;
+
+    [ObservableProperty]
+    private string? _checkError;
+
+    public string VersionText => App.VersionText;
+
+    // ---------- Zusammenfassung für Kopf, Karte und Symbol
+
+    public int UpdateCount => Updates.Count(i => i.State is ItemState.Update or ItemState.Waiting or ItemState.Failed);
+    public int InstalledCount => Items.Count(i => i.IsInstalled);
+    public int AvailableCount => Available.Count;
+    public bool HasUpdates => UpdateCount > 0;
+    public AppItem? Busy => Items.FirstOrDefault(i => i.IsBusy);
+
+    public string Headline => Busy is { } b
+        ? (b.State == ItemState.Installing ? L.T($"{b.Name} wird installiert", $"Installing {b.Name}") : L.T($"{b.Name} wird geladen", $"Downloading {b.Name}"))
+        : IsChecking ? L.T("Sucht nach Updates …", "Checking for updates …")
+        : UpdateCount switch
+        {
+            0 => L.T("Alles aktuell", "Everything up to date"),
+            1 => L.T("1 Update verfügbar", "1 update available"),
+            var n => L.T($"{n} Updates verfügbar", $"{n} updates available"),
+        };
+
+    public string StatusLine
+    {
+        get
+        {
+            var mode = Settings.Mode switch
+            {
+                UpdateMode.Auto => L.T("Automatisch", "Automatic"),
+                UpdateMode.Notify => L.T("Nur Hinweis", "Notify only"),
+                _ => L.T("Suche aus", "Checking off"),
+            };
+            if (CheckError is { Length: > 0 } err) return mode + " · " + err;
+            return Settings.LastCheck is { } t ? mode + " · " + L.T($"geprüft um {t:HH:mm}", $"checked at {t:HH:mm}") : mode;
+        }
+    }
+
+    public string PageSub
+    {
+        get
+        {
+            var s = Settings.LastCheck is { } t ? L.T($"Zuletzt geprüft {When(t)}", $"Last checked {When(t)}") : L.T("Noch nicht geprüft", "Not checked yet");
+            if (Settings.Mode != UpdateMode.Off && Settings.LastCheck is { } last)
+                s += L.T($" · nächste Prüfung um {last.AddHours(Settings.CheckHours):HH:mm}", $" · next check at {last.AddHours(Settings.CheckHours):HH:mm}");
+            return s;
+        }
+    }
+
+    public string InstalledSummary => L.T($"{InstalledCount} Gimbo-Apps installiert", $"{InstalledCount} Gimbo apps installed");
+    public string AvailableSummary => AvailableCount == 0 ? L.T("alle Gimbo-Apps für Windows sind da", "you have every Gimbo app for Windows")
+        : L.T($"{AvailableCount} weitere zum Installieren", $"{AvailableCount} more to install");
+
+    /// <summary>Punkt-Farbe: Akzent bei Updates, Blau bei Arbeit, Grau sonst.</summary>
+    public string DotKind => Busy is not null || IsChecking ? "Info" : HasUpdates ? "New" : CheckError is { Length: > 0 } ? "Warn" : "Ok";
+
+    public static string When(DateTime t) => t.Date == DateTime.Today ? L.T($"heute {t:HH:mm}", $"today {t:HH:mm}")
+        : t.Date == DateTime.Today.AddDays(-1) ? L.T($"gestern {t:HH:mm}", $"yesterday {t:HH:mm}")
+        : t.ToString("g", L.Culture);
+
+    private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppItem.State) or nameof(AppItem.ProgressText)) Summary();
+    }
+
+    public void Summary()
+    {
+        foreach (var p in new[]
+                 {
+                     nameof(UpdateCount), nameof(InstalledCount), nameof(AvailableCount), nameof(HasUpdates), nameof(Busy), nameof(Headline),
+                     nameof(StatusLine), nameof(PageSub), nameof(InstalledSummary), nameof(AvailableSummary), nameof(DotKind),
+                 })
+            OnPropertyChanged(p);
+        SummaryChanged?.Invoke();
+    }
+
+    public event Action? SummaryChanged;
+
+    partial void OnIsCheckingChanged(bool value) => Summary();
+    partial void OnCheckErrorChanged(string? value) => Summary();
+
+    /// <summary>Gruppen neu ordnen: Updates (auch laufende Arbeit), installiert und aktuell, nicht installiert.</summary>
+    public void Regroup()
+    {
+        Sync(Updates, Items.Where(i => i.IsInstalled && (i.HasUpdate || i.IsBusy || i.State == ItemState.Failed) && !Skipped(i)));
+        Sync(Current, Items.Where(i => i.IsInstalled && !Updates.Contains(i)));
+        Sync(Available, Items.Where(i => !i.IsInstalled && !i.Info.IsSelf && Settings.ShowAvailable));
+        Recent.Clear();
+        foreach (var h in Settings.History.Take(3))
+            if (Catalog.Find(h.Repo) is { } a) Recent.Add(new HistoryRow(a.Name + " " + h.Version, (h.Ok ? L.T("aktualisiert · ", "updated · ") : L.T("fehlgeschlagen · ", "failed · ")) + When(h.At), h.Ok));
+        Summary();
+    }
+
+    private bool Skipped(AppItem i) => i.State is ItemState.Update && i.Release is { } r
+                                       && Settings.Apps.TryGetValue(i.Repo, out var o) && (o.SkipVersion == r.VersionText || o.Policy == AppPolicy.Ignore);
+
+    private static void Sync(ObservableCollection<AppItem> target, IEnumerable<AppItem> wanted)
+    {
+        var list = wanted.ToList();
+        for (var i = target.Count - 1; i >= 0; i--)
+            if (!list.Contains(target[i])) target.RemoveAt(i);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var at = target.IndexOf(list[i]);
+            if (at < 0) target.Insert(i, list[i]);
+            else if (at != i) target.Move(at, i);
+        }
+    }
+
+    // ---------- Erkennen und Prüfen
+
+    public void Detect()
+    {
+        foreach (var i in Items)
+        {
+            i.Installed = Detector.Find(i.Info);
+            i.Settle(i.State == ItemState.Waiting);
+        }
+        Regroup();
+    }
+
+    private async Task TickAsync()
+    {
+        // wartende Apps: geschlossen? dann jetzt installieren
+        foreach (var i in Items.Where(i => i.State == ItemState.Waiting).ToList())
+            if (!Running.Is(i.Info, i.Installed)) await InstallAsync(i, force: false, automatic: true);
+        if (Settings.Mode == UpdateMode.Off || IsChecking) return;
+        if (Settings.LastCheck is null || DateTime.Now - Settings.LastCheck.Value >= TimeSpan.FromHours(Settings.CheckHours))
+            await CheckAsync(manual: false);
+    }
+
+    [RelayCommand]
+    private Task Check() => CheckAsync(manual: true);
+
+    public async Task CheckAsync(bool manual)
+    {
+        if (IsChecking || _demo) return;
+        IsChecking = true;
+        CheckError = null;
+        try
+        {
+            // Registry lesen geht schnell: neu Installiertes oder Entferntes gleich mitnehmen
+            foreach (var i in Items.Where(i => !i.IsBusy)) i.Installed = Detector.Find(i.Info);
+            var targets = Items.Where(i => i.IsInstalled || Settings.ShowAvailable).ToList();
+            string? limit = null;
+            int offline = 0;
+            foreach (var i in targets)
+            {
+                try
+                {
+                    i.Release = await _client.LatestAsync(i.Info);
+                    i.Error = null;
+                }
+                catch (ReleaseException ex) when (ex.Kind == ReleaseError.RateLimit)
+                {
+                    limit = ex.RetryAt is { } at ? L.T($"GitHub-Limit, wieder ab {at.ToLocalTime():HH:mm}", $"GitHub limit, again from {at.ToLocalTime():HH:mm}") : L.T("GitHub-Limit erreicht", "GitHub limit reached");
+                    break;
+                }
+                catch (ReleaseException ex)
+                {
+                    if (ex.Kind == ReleaseError.Offline) offline++;
+                    i.Error = ex.Kind == ReleaseError.NotFound ? L.T("noch kein Release", "no release yet") : L.T("nicht erreichbar", "not reachable");
+                }
+                if (!i.IsBusy) i.Settle(i.State == ItemState.Waiting);
+            }
+            CheckError = limit ?? (offline > 0 && offline == targets.Count ? L.T("keine Verbindung zu GitHub", "no connection to GitHub") : null);
+            if (CheckError is null) Settings.LastCheck = DateTime.Now;
+            _store.SaveCache(_client.Cache);
+            Save();
+        }
+        finally
+        {
+            IsChecking = false;
+            Regroup();
+        }
+        AnnounceNew();
+        if (Settings.Mode == UpdateMode.Auto || Items.Any(i => Settings.Effective(i.Repo) == UpdateMode.Auto)) await AutoInstallAsync();
+    }
+
+    /// <summary>Jede neue Version nur einmal melden.</summary>
+    private void AnnounceNew()
+    {
+        var fresh = Updates.Where(i => i.Release is { } r && Settings.Effective(i.Repo) != UpdateMode.Off && Settings.Notified.Add(i.Repo + "@" + r.VersionText)).ToList();
+        if (fresh.Count == 0) return;
+        Save();
+        if (!Settings.Notify) return;
+        var auto = fresh.All(i => Settings.Effective(i.Repo) == UpdateMode.Auto && i.Release!.Signed);
+        var title = fresh.Count == 1 ? L.T($"Update für {fresh[0].Name}", $"Update for {fresh[0].Name}") : L.T($"{fresh.Count} Updates für Gimbo-Apps", $"{fresh.Count} updates for Gimbo apps");
+        var text = string.Join(" · ", fresh.Select(i => i.Name.Replace("Gimbo ", "") + " " + i.Release!.VersionText));
+        if (auto) text += L.T(" · wird automatisch installiert", " · installs automatically");
+        Announce?.Invoke(title, text);
+    }
+
+    private async Task AutoInstallAsync()
+    {
+        foreach (var i in Updates.ToList())
+        {
+            if (Settings.Effective(i.Repo) != UpdateMode.Auto || i.Release is not { Signed: true } r || Skipped(i) || i.IsBusy) continue;
+            if (i.Info.IsSelf) continue; // das Programm selbst zuletzt
+            await InstallAsync(i, force: false, automatic: true);
+        }
+        if (Settings.Effective(Self.Repo) == UpdateMode.Auto && Self.HasUpdate && Self.Release!.Signed && !Self.IsBusy && Busy is null)
+            await InstallAsync(Self, force: true, automatic: true);
+    }
+
+    // ---------- Installieren
+
+    [RelayCommand]
+    private async Task UpdateAll()
+    {
+        foreach (var i in Updates.Where(i => i.State is ItemState.Update or ItemState.Waiting or ItemState.Failed && i.HasUpdate && !i.Info.IsSelf).ToList())
+            await InstallAsync(i, force: true);
+        if (Self.HasUpdate) await InstallAsync(Self, force: true);
+    }
+
+    /// <summary>Update einer installierten App. Ohne <paramref name="force"/> wartet sie, solange die App läuft.</summary>
+    public async Task InstallAsync(AppItem item, bool force, bool automatic = false)
+    {
+        if (item.Installed is not { } inst || item.Release is not { } release || item.IsBusy || _demo) return;
+        var running = Running.Is(item.Info, inst);
+        if (running && !force && !item.Info.IsSelf)
+        {
+            item.State = ItemState.Waiting;
+            Regroup();
+            return;
+        }
+        await _installLock.WaitAsync();
+        try
+        {
+            item.Error = null;
+            item.RestartAfter = running && !item.Info.IsSelf;
+            if (inst.PerMachine && AdminReady) await ViaTaskAsync(item, force);
+            else await DirectAsync(item, release, elevate: inst.PerMachine);
+            // eigenes Update: das Setup beendet dieses Programm gleich und startet die neue Fassung
+            if (item.Info.IsSelf && item.State == ItemState.Installing && item.Error is null) return;
+            item.Installed = Detector.Find(item.Info);
+            var ok = item.Installed is { } now && now.Version >= release.Version;
+            if (ok)
+            {
+                if (item.RestartAfter) item.OpenCommand.Execute(null);
+                item.Settle();
+            }
+            else if (item.State != ItemState.Waiting)
+            {
+                item.State = ItemState.Failed;
+                item.Error ??= L.T("Update nicht übernommen", "Update did not apply");
+            }
+            if (item.State != ItemState.Waiting)
+            {
+                Settings.AddHistory(item.Repo, release.VersionText, ok);
+                Save();
+            }
+            if (automatic && Settings.Notify && ok)
+                Announce?.Invoke(L.T($"{item.Name} aktualisiert", $"{item.Name} updated"), L.T($"Version {release.VersionText} ist installiert.", $"Version {release.VersionText} is installed."));
+        }
+        catch (OperationCanceledException)
+        {
+            item.State = ItemState.Update;
+        }
+        catch (Exception ex)
+        {
+            item.State = ItemState.Failed;
+            item.Error = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 } ? L.T("Adminrechte abgelehnt", "Administrator rights declined") : ex.Message;
+        }
+        finally
+        {
+            item.Cancel = null;
+            item.Refresh();
+            _installLock.Release();
+            Regroup();
+        }
+    }
+
+    /// <summary>Ohne Admin-Aufgabe: selbst laden und prüfen, still installieren (bei „Programme“ mit UAC-Abfrage).</summary>
+    private async Task DirectAsync(AppItem item, Release release, bool elevate)
+    {
+        item.Cancel = new CancellationTokenSource();
+        item.State = ItemState.Downloading;
+        var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
+            new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
+        item.Cancel = null;
+        item.State = ItemState.Installing;
+        if (elevate)
+        {
+            await Installer.VerifyAsync(release, setup);
+            var args = item.Info.SilentArgs + (item.Info.IsSelf ? " /SELFUPDATE=1" : "");
+            using var p = Process.Start(new ProcessStartInfo(setup, args) { UseShellExecute = true, Verb = "runas" })
+                          ?? throw new InvalidOperationException("Setup did not start");
+            await p.WaitForExitAsync();
+            if (p.ExitCode != 0) item.Error = L.T($"Setup meldet Fehler {p.ExitCode}", $"Setup reported error {p.ExitCode}");
+        }
+        else
+        {
+            var code = await Installer.RunSilentAsync(item.Info, release, setup);
+            if (code != 0) item.Error = L.T($"Setup meldet Fehler {code}", $"Setup reported error {code}");
+        }
+    }
+
+    /// <summary>Mit der Admin-Aufgabe: Auftrag ablegen, Aufgabe starten, ihren Stand verfolgen.</summary>
+    private async Task ViaTaskAsync(AppItem item, bool force)
+    {
+        var since = DateTime.UtcNow.AddSeconds(-1);
+        item.State = ItemState.Downloading;
+        item.ProgressText = L.T("wartet auf die Admin-Aufgabe …", "waiting for the admin task …");
+        AdminBridge.Request(new AdminRequest { Apps = [item.Repo], Force = force });
+        if (!await Task.Run(AdminBridge.Run))
+        {
+            AdminReady = false;
+            throw new InvalidOperationException(L.T("Die Admin-Aufgabe ließ sich nicht starten. Unter Einstellungen neu einrichten.", "The admin task could not be started. Set it up again under Settings."));
+        }
+        var stop = DateTime.UtcNow.AddMinutes(30);
+        while (DateTime.UtcNow < stop)
+        {
+            await Task.Delay(500);
+            if (!AdminBridge.ReadStatus().TryGetValue(item.Repo, out var s) || s.At < since) continue;
+            switch (s.Phase)
+            {
+                case AdminPhase.Downloading:
+                    item.State = ItemState.Downloading;
+                    SetProgress(item, s.Done, s.Total);
+                    break;
+                case AdminPhase.Installing:
+                    item.State = ItemState.Installing;
+                    if (item.Info.IsSelf) return; // das Setup beendet dieses Programm gleich
+                    break;
+                case AdminPhase.Waiting:
+                    item.State = ItemState.Waiting;
+                    return;
+                case AdminPhase.Failed:
+                    item.Error = s.Message;
+                    return;
+                case AdminPhase.Done or AdminPhase.Current:
+                    return;
+            }
+        }
+        item.Error = L.T("Die Admin-Aufgabe hat nicht geantwortet", "The admin task did not answer");
+    }
+
+    private static void SetProgress(AppItem item, long done, long total)
+    {
+        item.Progress = total > 0 ? (double)done / total : 0;
+        item.ProgressText = total > 0
+            ? L.T($"wird geladen · {Installer.SizeText(done)} von {Installer.SizeText(total)} · {item.Progress:P0}", $"downloading · {Installer.SizeText(done)} of {Installer.SizeText(total)} · {item.Progress:P0}")
+            : L.T($"wird geladen · {Installer.SizeText(done)}", $"downloading · {Installer.SizeText(done)}");
+    }
+
+    /// <summary>Neue App: Setup mit Fenstern, damit man Ordner und Optionen selbst wählt.</summary>
+    public async Task InstallNewAsync(AppItem item)
+    {
+        if (item.Release is not { } release || item.IsBusy || _demo) return;
+        await _installLock.WaitAsync();
+        try
+        {
+            item.Error = null;
+            item.Cancel = new CancellationTokenSource();
+            item.State = ItemState.Downloading;
+            var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
+                new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
+            item.Cancel = null;
+            item.State = ItemState.Installing;
+            await Installer.RunInteractiveAsync(release, setup);
+            item.Installed = Detector.Find(item.Info);
+            item.Settle();
+        }
+        catch (OperationCanceledException)
+        {
+            item.Settle();
+        }
+        catch (Exception ex)
+        {
+            item.State = ItemState.Failed;
+            item.Error = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 } ? L.T("abgebrochen", "cancelled") : ex.Message;
+        }
+        finally
+        {
+            item.Cancel = null;
+            item.Refresh();
+            _installLock.Release();
+            Regroup();
+        }
+    }
+
+    public static string UserDownloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gimbo Updater", "downloads");
+
+    // ---------- Einstellungen je App (Menü „…“)
+
+    public void SetPolicy(AppItem item, AppPolicy policy)
+    {
+        Settings.For(item.Repo).Policy = policy;
+        Save();
+        Regroup();
+        if (policy == AppPolicy.Auto) _ = AutoInstallAsync();
+    }
+
+    public void Skip(AppItem item)
+    {
+        if (item.Release is null) return;
+        Settings.For(item.Repo).SkipVersion = item.Release.VersionText;
+        Save();
+        Regroup();
+    }
+
+    // ---------- Einstellungen
+
+    public UpdateMode Mode
+    {
+        get => Settings.Mode;
+        set
+        {
+            if (Settings.Mode == value) return;
+            Settings.Mode = value;
+            Save();
+            OnPropertyChanged();
+            Summary();
+            if (value == UpdateMode.Auto) _ = AutoInstallAsync();
+        }
+    }
+
+    public IReadOnlyList<Choice> HourChoices { get; } = AppSettings.HourChoices
+        .Select(h => new Choice(h == 1 ? L.T("jede Stunde", "every hour") : h == 24 ? L.T("einmal am Tag", "once a day") : L.T($"alle {h} Stunden", $"every {h} hours"), h)).ToList();
+
+    public int CheckHours
+    {
+        get => Settings.CheckHours;
+        set
+        {
+            Settings.CheckHours = value;
+            Save();
+            OnPropertyChanged();
+            Summary();
+        }
+    }
+
+    public bool Notify
+    {
+        get => Settings.Notify;
+        set
+        {
+            Settings.Notify = value;
+            Save();
+            OnPropertyChanged();
+        }
+    }
+
+    public bool ShowAvailable
+    {
+        get => Settings.ShowAvailable;
+        set
+        {
+            Settings.ShowAvailable = value;
+            Save();
+            OnPropertyChanged();
+            Regroup();
+        }
+    }
+
+    public bool Autostart
+    {
+        get => _demo || Services.Autostart.IsOn;
+        set
+        {
+            Services.Autostart.Set(value);
+            OnPropertyChanged();
+        }
+    }
+
+    public IReadOnlyList<Choice> ThemeChoices { get; } =
+    [
+        new(L.T("wie Windows", "like Windows"), ThemeChoice.System),
+        new(L.T("Hell", "Light"), ThemeChoice.Light),
+        new(L.T("Dunkel", "Dark"), ThemeChoice.Dark),
+    ];
+
+    public ThemeChoice Theme
+    {
+        get => Settings.Theme;
+        set
+        {
+            Settings.Theme = value;
+            Save();
+            App.ApplyTheme(value);
+            OnPropertyChanged();
+        }
+    }
+
+    public IReadOnlyList<Choice> LanguageChoices { get; } =
+    [
+        new(L.T("wie Windows", "like Windows"), UiLanguage.Auto),
+        new("Deutsch", UiLanguage.German),
+        new("English", UiLanguage.English),
+    ];
+
+    public UiLanguage Language
+    {
+        get => Settings.Language;
+        set
+        {
+            if (Settings.Language == value) return;
+            Settings.Language = value;
+            Save();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LanguageHint));
+        }
+    }
+
+    public bool LanguageHint => Settings.Language switch
+    {
+        UiLanguage.German => !L.German,
+        UiLanguage.English => L.German,
+        _ => L.German != L.Detect(),
+    };
+
+    [RelayCommand]
+    private static void Restart() => App.Restart();
+
+    // ---------- Admin-Aufgabe
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(AdminText))]
+    private bool _adminReady;
+
+    public bool AdminPossible => _demo || (Environment.ProcessPath is { } exe && AdminBridge.ExeIsProtected(exe));
+
+    public string AdminText => AdminReady
+        ? L.T("eingerichtet · Apps unter „Programme“ ohne Nachfrage aktualisieren", "set up · update apps under “Program Files” without asking")
+        : AdminPossible
+            ? L.T("nicht eingerichtet · Windows fragt bei jedem Update nach Adminrechten", "not set up · Windows asks for administrator rights on every update")
+            : L.T("nur mit installiertem Gimbo Updater (Setup)", "only with Gimbo Updater installed (setup)");
+
+    public void RefreshAdmin()
+    {
+        if (_demo)
+        {
+            AdminReady = true;
+            return;
+        }
+        Task.Run(AdminBridge.IsRegistered).ContinueWith(t => Application.Current.Dispatcher.Invoke(() => AdminReady = t.Result));
+    }
+
+    [RelayCommand]
+    private async Task SetupAdmin()
+    {
+        if (Environment.ProcessPath is not { } exe || !AdminPossible) return;
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(exe, $"{AdminBridge.RegisterArg} \"{Environment.UserDomainName}\\{Environment.UserName}\"") { UseShellExecute = true, Verb = "runas" });
+            if (p is not null) await p.WaitForExitAsync();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // UAC abgelehnt
+        }
+        RefreshAdmin();
+    }
+
+    // ---------- Programm selbst
+
+    public IReadOnlyList<Changelog.Entry> Changes { get; } = Changelog.Load(L.German);
+    public Changelog.Entry? LatestChange => Changes.FirstOrDefault();
+    public string AllChangesText => L.T($"Alle {Changes.Count} Versionen anzeigen …", $"Show all {Changes.Count} versions …");
+
+    public void Save()
+    {
+        if (_demo) return;
+        try { _store.Save(Settings); } catch (IOException) { }
+    }
+
+    public void Shutdown()
+    {
+        _timer.Stop();
+        Save();
+        _store.SaveCache(_client.Cache);
+    }
+
+    /// <summary>Für den Bildschirmfoto-Modus.</summary>
+    internal void SetDemo(Action<MainViewModel> fill)
+    {
+        fill(this);
+        Regroup();
+    }
+}
+
+public sealed record Choice(string Label, object Value);
+
+public sealed record HistoryRow(string Title, string Sub, bool Ok)
+{
+    public string Glyph => Ok ? "\uE73E" : "\uE783";
+}

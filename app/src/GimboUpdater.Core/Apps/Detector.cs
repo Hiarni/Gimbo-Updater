@@ -1,0 +1,70 @@
+using GimboUpdater.Core.Util;
+using Microsoft.Win32;
+
+namespace GimboUpdater.Core.Apps;
+
+/// <summary>Eine installierte Kopie: Version aus dem Uninstall-Eintrag, Ordner und EXE.</summary>
+/// <param name="PerMachine">Eintrag unter HKLM (Programme, Update braucht Adminrechte).</param>
+public sealed record Installed(Version Version, string? Folder, string? Exe, bool PerMachine)
+{
+    public string VersionText => Versions.Text(Version);
+}
+
+/// <summary>Findet installierte Gimbo-Apps über ihren Eintrag unter „Apps &amp; Features“ (Uninstall-Schlüssel).</summary>
+public static class Detector
+{
+    private const string UninstallRoot = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\";
+
+    public static Installed? Find(AppInfo app)
+    {
+        foreach (var (hive, view, perMachine) in new[]
+                 {
+                     (RegistryHive.LocalMachine, RegistryView.Registry64, true),
+                     (RegistryHive.LocalMachine, RegistryView.Registry32, true),
+                     (RegistryHive.CurrentUser, RegistryView.Default, false),
+                 })
+        {
+            try
+            {
+                using var root = RegistryKey.OpenBaseKey(hive, view);
+                using var key = root.OpenSubKey(UninstallRoot + app.UninstallKey);
+                if (key is null) continue;
+                string? Get(string name) => key.GetValue(name) as string;
+                if (FromValues(app, Get("DisplayVersion"), Get("InstallLocation"), Get("DisplayIcon"), perMachine, File.Exists) is { } found)
+                    return found;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Aus den Werten des Eintrags; die EXE zuerst im Programmordner unter ihren bekannten Namen, sonst das Symbol des Eintrags.</summary>
+    public static Installed? FromValues(AppInfo app, string? displayVersion, string? installLocation, string? displayIcon, bool perMachine, Func<string, bool> exists)
+    {
+        if (Versions.Parse(displayVersion) is not { } version) return null;
+        var icon = IconPath(displayIcon);
+        var folder = string.IsNullOrWhiteSpace(installLocation) ? (icon is null ? null : Path.GetDirectoryName(icon)) : installLocation.Trim().Trim('"').TrimEnd('\\');
+        string? exe = null;
+        if (folder is not null)
+            exe = app.ExeNames.Select(n => Path.Combine(folder, n)).FirstOrDefault(exists);
+        if (exe is null && icon is not null && icon.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && exists(icon)) exe = icon;
+        return new Installed(version, folder, exe, perMachine);
+    }
+
+    /// <summary>„"C:\…\App.exe",0“ → C:\…\App.exe</summary>
+    public static string? IconPath(string? displayIcon)
+    {
+        if (string.IsNullOrWhiteSpace(displayIcon)) return null;
+        var s = displayIcon.Trim();
+        if (s.StartsWith('"'))
+        {
+            var end = s.IndexOf('"', 1);
+            return end > 1 ? s[1..end] : null;
+        }
+        var comma = s.LastIndexOf(',');
+        if (comma > 0 && int.TryParse(s[(comma + 1)..].Trim(), out _)) s = s[..comma];
+        return s.Trim();
+    }
+}

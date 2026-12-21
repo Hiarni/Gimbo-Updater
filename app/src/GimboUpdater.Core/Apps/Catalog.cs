@@ -1,0 +1,78 @@
+using GimboUpdater.Core.Util;
+
+namespace GimboUpdater.Core.Apps;
+
+/// <summary>Eine Gimbo-App für Windows, wie sie installiert wird und wo ihre Releases liegen.</summary>
+/// <param name="Repo">GitHub-Repo unter <see cref="Owner"/>; dient auch als Kennung in Einstellungen und Aufträgen.</param>
+/// <param name="UninstallKey">Unterschlüssel unter …\Uninstall (Inno: „{AppId}_is1“).</param>
+/// <param name="ExeNames">Name der EXE im Programmordner, ältere Namen danach.</param>
+/// <param name="SetupPattern">Regex für das Setup unter den Release-Dateien.</param>
+/// <param name="SilentArgs">Parameter für ein stilles Update mit dem Setup.</param>
+/// <param name="PerMachine">Installiert nach „Programme“ (Update braucht Adminrechte).</param>
+public sealed record AppInfo(
+    string Repo,
+    string NameDe,
+    string NameEn,
+    string UninstallKey,
+    string[] ExeNames,
+    string SetupPattern,
+    string SilentArgs,
+    bool PerMachine,
+    string DescDe,
+    string DescEn,
+    string Color)
+{
+    public string Owner => "Hiarni";
+    public string Name => L.German ? NameDe : NameEn;
+    public string Description => L.German ? DescDe : DescEn;
+    public Uri RepoUrl => new($"https://github.com/{Owner}/{Repo}");
+    public Uri ReleasesUrl => new($"https://github.com/{Owner}/{Repo}/releases/latest");
+    public Uri IconUrl => new($"https://raw.githubusercontent.com/{Owner}/{Repo}/main/docs/icon.png");
+    public bool IsSelf => Repo == Catalog.SelfRepo;
+}
+
+public static class Catalog
+{
+    public const string SelfRepo = "Gimbo-Updater";
+
+    /// <summary>Inno Setup still: keine Fenster, kein Neustart, laufende Fassung schließen (Restart Manager), nicht selbst wieder starten.</summary>
+    public const string InnoSilent = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS";
+
+    private static string Setup(string repo) => $@"^{repo}-Setup-v\d+\.\d+\.\d+\.exe$";
+
+    private static AppInfo Inno(string repo, string de, string en, string appId, string[] exe, bool perMachine, string descDe, string descEn, string color, string extra = "") =>
+        new(repo, de, en, $"{{{appId}}}_is1", exe, Setup(repo), (InnoSilent + " " + extra).Trim(), perMachine, descDe, descEn, color);
+
+    /// <summary>Alle Windows-Apps der Familie. Neue Apps hier eintragen (AppId aus der .iss, nie ändern).</summary>
+    public static readonly IReadOnlyList<AppInfo> All =
+    [
+        Inno("Gimbo-Backup", "Gimbo Backup", "Gimbo Backup", "580A5BD9-9243-4696-B1CD-395281A04487", ["Gimbo Backup.exe", "GimboBackup.exe"], true,
+            "Sichert Windows und deine Ordner in einem Programm.", "Backs up Windows and your folders in one program.", "#468CF5"),
+        Inno("Gimbo-Converter", "Gimbo Konverter", "Gimbo Converter", "0B754D3C-424C-4649-A3A4-B46C0DAE1822", ["Gimbo Converter.exe", "Gimbo Konverter.exe"], false,
+            "Macht Film- und Serienbibliotheken kleiner, ohne sichtbaren Qualitätsverlust.", "Shrinks movie and TV libraries without visible quality loss.", "#F05C60"),
+        Inno("Gimbo-Defragger", "Gimbo Defragger", "Gimbo Defragger", "6F8941C1-033D-4F16-AFE7-988FF9C15F78", ["Gimbo Defragger.exe", "GimboDefragger.exe"], true,
+            "Defragmentiert Laufwerke, gemacht für HDDs, schonend für SSDs.", "Defragments drives, made for HDDs, gentle on SSDs.", "#ECB828"),
+        Inno("Gimbo-Wall", "Gimbo Wall", "Gimbo Wall", "5044DAB7-1127-4A6D-8FF9-42E1027A7276", ["GimboWall.exe"], true,
+            "Firewall, die fragt, bevor ein Programm ins Internet geht.", "A firewall that asks before an app goes online.", "#807CFC", "/GWUPDATE=1"),
+        Inno("Gimbo-Viewer", "Gimbo Viewer", "Gimbo Viewer", "6F1C2B7E-3D4A-4E8B-9C2F-6A7B8C9D0E1F", ["GimboViewer.exe"], false,
+            "Bilder, Videos und Musik in einem schlanken, sehr schnellen Fenster.", "Pictures, videos and music in one lean, very fast window.", "#D2467D"),
+        Inno("Gimbo-Air", "Gimbo Air", "Gimbo Air", "BD2D938E-61DB-44A1-9D2D-66B7B7E4F171", ["Gimbo Air.exe"], false,
+            "Ein Ordner am PC und am Handy, nur im eigenen WLAN.", "One folder on PC and phone, only on your own Wi-Fi.", "#3CB0D2"),
+        Inno("Gimbo-Bench", "Gimbo Bench", "Gimbo Bench", "1474532A-E10D-40DC-8490-9DE6FEB237C1", ["Gimbo Bench.exe"], false,
+            "Misst, vergleicht und prüft deinen PC auf Stabilität.", "Measures, compares and stress-tests your PC.", "#F08232"),
+        Inno("Gimbo-Covery", "Gimbo Covery", "Gimbo Covery", "75A89F7C-1CC6-4609-8A55-E4E414F1069E", ["Gimbo Covery.exe"], true,
+            "Holt gelöschte Dateien von Laufwerken, Speicherkarten und Handys zurück.", "Brings back deleted files from drives, memory cards and phones.", "#FF8A6E"),
+        Inno("Gimbo-Audioman", "Gimbo Audioman", "Gimbo Audioman", "6C6D0022-A522-4F8C-B35D-AD8BD45243D4", ["Gimbo Audioman.exe"], false,
+            "Räumt Musiksammlungen auf: Tags, Cover, Namen und Formate.", "Tidies up music collections: tags, covers, names and formats.", "#88BD25"),
+        Inno("Gimbo-Locker", "Gimbo Locker", "Gimbo Locker", "B5CD794F-32BE-450D-A795-47A73BE1A9D8", ["GimboLocker.exe"], true,
+            "Sperrt BitLocker-Laufwerke mit einem Klick.", "Locks BitLocker drives with one click.", "#96A6BD"),
+        new("Gimbo-Stats", "Gimbo Stats", "Gimbo Stats", "GimboStats", ["GimboStats.exe"], @"^GimboStats-Setup-\d+\.\d+\.\d+-x64\.exe$", "/verysilent", false,
+            "CPU, GPU, Speicher, Netz und Temperaturen in der Taskleiste.", "CPU, GPU, memory, network and temperatures in your taskbar.", "#3CBE64"),
+        Inno("GUI-for-IPBan", "GUI für IPBan", "GUI for IPBan", "5AE82F8B-DAE6-41E4-90FA-8D6E76E370C4", ["GuiForIPBan.exe"], true,
+            "Oberfläche für IPBan: sehen, was gesperrt ist, und alles einstellen.", "A front end for IPBan: see what is blocked and set everything up.", "#5B6CFF"),
+        Inno(SelfRepo, "Gimbo Updater", "Gimbo Updater", "6409ABE4-5BC3-466D-BDD3-4B7094E34768", ["Gimbo Updater.exe"], true,
+            "Hält alle Gimbo-Apps auf dem PC aktuell.", "Keeps every Gimbo app on your PC up to date.", "#14B8C4"),
+    ];
+
+    public static AppInfo? Find(string repo) => All.FirstOrDefault(a => a.Repo.Equals(repo, StringComparison.OrdinalIgnoreCase));
+}

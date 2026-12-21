@@ -1,0 +1,207 @@
+using System.Diagnostics;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GimboUpdater.Core.Apps;
+using GimboUpdater.Core.Util;
+
+namespace GimboUpdater.App.ViewModels;
+
+public enum ItemState
+{
+    NotInstalled,
+    Unknown,
+    Current,
+    Update,
+    Waiting,
+    Downloading,
+    Installing,
+    Failed,
+}
+
+/// <summary>Eine Zeile der App-Liste: was installiert ist, was es auf GitHub gibt und was gerade geschieht.</summary>
+public sealed partial class AppItem : ObservableObject
+{
+    private readonly MainViewModel _owner;
+
+    public AppItem(MainViewModel owner, AppInfo info)
+    {
+        _owner = owner;
+        Info = info;
+        Icon = LoadIcon(info);
+    }
+
+    public AppInfo Info { get; }
+    public ImageSource? Icon { get; }
+    public string Name => Info.Name;
+    public string Repo => Info.Repo;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInstalled))]
+    private Installed? _installed;
+
+    [ObservableProperty]
+    private Release? _release;
+
+    [ObservableProperty]
+    private ItemState _state = ItemState.Unknown;
+
+    /// <summary>Fehler der letzten Prüfung oder Installation.</summary>
+    [ObservableProperty]
+    private string? _error;
+
+    [ObservableProperty]
+    private double _progress;
+
+    [ObservableProperty]
+    private string _progressText = "";
+
+    [ObservableProperty]
+    private bool _newsOpen;
+
+    /// <summary>Lief die App, als „Jetzt“ sie zum Installieren geschlossen hat? Dann danach wieder starten.</summary>
+    public bool RestartAfter { get; set; }
+
+    public CancellationTokenSource? Cancel { get; set; }
+
+    public bool IsInstalled => Installed is not null;
+    public bool HasUpdate => Installed is not null && Release is not null && Release.Version > Installed.Version;
+    public bool IsBusy => State is ItemState.Downloading or ItemState.Installing;
+    public bool CanCancel => State == ItemState.Downloading && Cancel is not null;
+    public bool ShowProgress => State == ItemState.Downloading;
+    public bool HasNews => State is ItemState.Update or ItemState.Waiting && Release is { News.Length: > 0 };
+    public string[] News => Release?.News ?? [];
+    public string NewsHead => L.T($"Was ist neu in {Release?.VersionText}", $"What's new in {Release?.VersionText}");
+
+    public bool ShowArrow => State is ItemState.Update or ItemState.Waiting or ItemState.Failed && HasUpdate;
+    public string OldVersion => ShowArrow ? Installed!.VersionText : "";
+    public string NewVersion => ShowArrow ? Release!.VersionText : "";
+
+    /// <summary>Zweite Zeile: nach den Versionen (falls gezeigt) der Rest.</summary>
+    public string Detail => State switch
+    {
+        ItemState.NotInstalled => Info.Description + (Release is { } r ? " · " + r.VersionText : ""),
+        ItemState.Downloading => ProgressText,
+        ItemState.Installing => L.T("wird installiert …", "installing …"),
+        ItemState.Failed => (ShowArrow ? " · " : "") + Error,
+        ItemState.Waiting => " · " + L.T("läuft gerade, wird nach dem Schließen installiert", "running, installs once it is closed"),
+        ItemState.Update => " · " + Installer.SizeText(Release!.Size) + (Release.Signed ? L.T(" · signiert", " · signed") : L.T(" · nicht signiert", " · not signed")),
+        _ when Installed is { } i => i.VersionText + " · " + (i.PerMachine ? L.T("für alle Benutzer", "for all users") : L.T("nur für mich", "just for me"))
+                                     + (Error is { Length: > 0 } e ? " · " + e : ""),
+        _ => Info.Description,
+    };
+
+    public string Chip => State switch
+    {
+        ItemState.Update => L.T("Neu", "New"),
+        ItemState.Waiting => L.T("Wartet", "Waiting"),
+        ItemState.Current => L.T("Aktuell", "Up to date"),
+        ItemState.Failed => L.T("Fehler", "Error"),
+        ItemState.Unknown when Installed is not null && Error is { Length: > 0 } => L.T("Nicht geprüft", "Not checked"),
+        _ => "",
+    };
+
+    public string ChipKind => State switch
+    {
+        ItemState.Update => "New",
+        ItemState.Waiting => "Warn",
+        ItemState.Current => "Ok",
+        ItemState.Failed => "Error",
+        ItemState.Unknown when Installed is not null && Error is { Length: > 0 } => "Warn",
+        _ => "None",
+    };
+
+    public string PrimaryText => State switch
+    {
+        ItemState.Update => L.T("Aktualisieren", "Update"),
+        ItemState.Waiting => L.T("Jetzt", "Now"),
+        ItemState.NotInstalled => L.T("Installieren", "Install"),
+        ItemState.Failed when HasUpdate => L.T("Erneut versuchen", "Try again"),
+        ItemState.Failed when Installed is null => L.T("Erneut versuchen", "Try again"),
+        _ when Installed?.Exe is not null => L.T("Öffnen", "Open"),
+        _ => "",
+    };
+
+    public bool PrimaryAccent => State == ItemState.Update;
+    public bool ShowPrimary => !IsBusy && PrimaryText.Length > 0 && !(State == ItemState.NotInstalled && Release is null);
+    public bool ShowAccentPrimary => ShowPrimary && PrimaryAccent;
+    public bool ShowPlainPrimary => ShowPrimary && !PrimaryAccent;
+    public string Arrow => ShowArrow ? "  →  " : "";
+    public bool ShowMore => Installed is not null && !IsBusy;
+    public string Tip => Release is { } r && State == ItemState.Update
+        ? L.T($"{Name} {r.VersionText} laden, prüfen und still installieren", $"Download, verify and silently install {Name} {r.VersionText}")
+        : Info.Description;
+
+    partial void OnStateChanged(ItemState value) => Refresh();
+    partial void OnInstalledChanged(Installed? value) => Refresh();
+    partial void OnReleaseChanged(Release? value) => Refresh();
+    partial void OnErrorChanged(string? value) => Refresh();
+    partial void OnProgressTextChanged(string value) => OnPropertyChanged(nameof(Detail));
+
+    public void Refresh()
+    {
+        foreach (var p in new[]
+                 {
+                     nameof(HasUpdate), nameof(IsBusy), nameof(CanCancel), nameof(ShowProgress), nameof(HasNews), nameof(News), nameof(NewsHead),
+                     nameof(ShowArrow), nameof(OldVersion), nameof(NewVersion), nameof(Detail), nameof(Chip), nameof(ChipKind),
+                     nameof(PrimaryText), nameof(PrimaryAccent), nameof(ShowPrimary), nameof(ShowMore), nameof(Tip),
+                     nameof(ShowAccentPrimary), nameof(ShowPlainPrimary), nameof(Arrow),
+                 })
+            OnPropertyChanged(p);
+    }
+
+    /// <summary>Zustand aus Installiert und Release ableiten (nicht während einer Arbeit).</summary>
+    public void Settle(bool waiting = false)
+    {
+        if (IsBusy) return;
+        State = Installed is null ? ItemState.NotInstalled
+            : HasUpdate ? (waiting ? ItemState.Waiting : ItemState.Update)
+            : Release is not null ? ItemState.Current
+            : ItemState.Unknown;
+    }
+
+    [RelayCommand]
+    private Task Primary() => State switch
+    {
+        ItemState.Update or ItemState.Failed when HasUpdate => _owner.InstallAsync(this, force: false),
+        ItemState.Waiting => _owner.InstallAsync(this, force: true),
+        ItemState.NotInstalled or ItemState.Failed when Installed is null => _owner.InstallNewAsync(this),
+        _ => Task.Run(Open),
+    };
+
+    [RelayCommand]
+    private void Open()
+    {
+        if (Installed?.Exe is not { } exe || !File.Exists(exe)) return;
+        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+    }
+
+    [RelayCommand]
+    private void GitHub() => App.OpenUrl((Release?.PageUrl ?? Info.RepoUrl).ToString());
+
+    [RelayCommand]
+    private void ToggleNews() => NewsOpen = !NewsOpen;
+
+    [RelayCommand]
+    private void CancelDownload() => Cancel?.Cancel();
+
+    private static ImageSource? LoadIcon(AppInfo info)
+    {
+        try
+        {
+            var img = new BitmapImage();
+            img.BeginInit();
+            img.UriSource = new Uri($"pack://application:,,,/Assets/apps/{info.Repo}.png");
+            img.CacheOption = BitmapCacheOption.OnLoad;
+            img.EndInit();
+            img.Freeze();
+            return img;
+        }
+        catch (IOException)
+        {
+            // neue App ohne eingebautes Bild: das Programmsymbol der Gimbo-Familie reicht
+            return null;
+        }
+    }
+}

@@ -1,0 +1,21 @@
+<local:TrayPane x:Class="GimboUpdater.App.Toast"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:GimboUpdater.App"
+        Title="Gimbo Updater" Width="340" ShowActivated="False">
+    <Border BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        <StackPanel>
+            <Rectangle Height="3" Fill="{StaticResource UpdGradient}" />
+            <DockPanel Margin="14,12,10,12">
+                <Border x:Name="KindIcon" Style="{StaticResource Bubble}" VerticalAlignment="Top" />
+                <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Link}" VerticalAlignment="Top" Click="OnClose"
+                        ToolTip="{local:T 'Schließen', 'Close'}" />
+                <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                    <TextBlock x:Name="Head" Style="{StaticResource Title}" FontSize="12.5" />
+                    <TextBlock x:Name="Info" Style="{StaticResource Sub}" />
+                    <Button x:Name="ShowButton" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,6,0,0" Click="OnShow" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</local:TrayPane>

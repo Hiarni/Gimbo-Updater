@@ -1,0 +1,286 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using GimboUpdater.Core.Admin;
+using GimboUpdater.Core.Apps;
+using GimboUpdater.Core.Settings;
+using GimboUpdater.Core.Util;
+
+namespace GimboUpdater.Core.Tests;
+
+public class VersionTests
+{
+    [Theory]
+    [InlineData("v1.2.3", "1.2.3")]
+    [InlineData("1.2", "1.2.0")]
+    [InlineData("Gimbo Wall 3.2.1", "3.2.1")]
+    [InlineData("v4.0.5-beta", "4.0.5")]
+    public void Parse(string text, string expected) => Assert.Equal(expected, Versions.Text(Versions.Parse(text)!));
+
+    [Fact]
+    public void ParseNothing() => Assert.Null(Versions.Parse("keine"));
+
+    [Theory]
+    [InlineData("Gimbo-Wall-Setup-v3.2.1.exe", "3.2.1", true)]
+    [InlineData("GimboStats-Setup-3.5.5-x64.exe", "3.5.5", true)]
+    [InlineData("Gimbo-Wall-Setup-v3.2.10.exe", "3.2.1", false)]
+    [InlineData("Gimbo-Wall-Setup-v13.2.1.exe", "3.2.1", false)]
+    [InlineData("Gimbo-Wall-Setup-v3.2.0.exe", "3.2.1", false)]
+    public void NameHasVersion(string name, string version, bool expected) =>
+        Assert.Equal(expected, Versions.NameHasVersion(name, Version.Parse(version)));
+}
+
+public class SignatureTests
+{
+    internal static (string PublicKey, Func<string, string, string> Sign) NewKey()
+    {
+        var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var pub = Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
+        return (pub, (name, sha) => Convert.ToBase64String(key.SignData(System.Text.Encoding.UTF8.GetBytes($"{name}\n{sha}"), HashAlgorithmName.SHA256)));
+    }
+
+    private const string Sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    [Fact]
+    public void ValidSignature()
+    {
+        var (pub, sign) = NewKey();
+        var notes = $"Text\n<!-- gimbo-signature\nGimbo-Wall-Setup-v3.3.0.exe {sign("Gimbo-Wall-Setup-v3.3.0.exe", Sha)}\n-->";
+        Assert.True(Signature.IsSigned(notes, "Gimbo-Wall-Setup-v3.3.0.exe", Sha, pub));
+    }
+
+    [Fact]
+    public void OtherChecksumOrNameFails()
+    {
+        var (pub, sign) = NewKey();
+        var notes = $"<!-- gimbo-signature\nGimbo-Wall-Setup-v3.3.0.exe {sign("Gimbo-Wall-Setup-v3.3.0.exe", Sha)}\n-->";
+        Assert.False(Signature.IsSigned(notes, "Gimbo-Wall-Setup-v3.3.0.exe", Sha.Replace('0', '1'), pub));
+        Assert.False(Signature.IsSigned(notes, "Gimbo-Wall-Setup-v3.3.1.exe", Sha, pub));
+    }
+
+    [Fact]
+    public void OtherKeyFails()
+    {
+        var (_, sign) = NewKey();
+        var notes = $"Gimbo-Wall-Setup-v3.3.0.exe {sign("Gimbo-Wall-Setup-v3.3.0.exe", Sha)}";
+        Assert.False(Signature.IsSigned(notes, "Gimbo-Wall-Setup-v3.3.0.exe", Sha));
+    }
+
+    [Fact]
+    public void StripBlockRemovesSignature() =>
+        Assert.Equal("* Neu", Signature.StripBlock("* Neu\n\n<!-- gimbo-signature\nA b\n-->"));
+}
+
+public class ReleaseTests
+{
+    private const string Sha = "aa23456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    private static string Json(string tag, string asset, string notes, bool draft = false, string? url = null) => JsonSerializer.Serialize(new
+    {
+        tag_name = tag,
+        draft,
+        prerelease = false,
+        body = notes,
+        html_url = "https://github.com/Hiarni/Gimbo-Wall/releases/tag/" + tag,
+        published_at = "2026-12-20T10:00:00Z",
+        assets = new object[]
+        {
+            new { name = "Gimbo-Wall-v3.3.0-Portable-win-x64.zip", browser_download_url = "https://github.com/Hiarni/Gimbo-Wall/releases/download/v3.3.0/x.zip", size = 10, digest = "sha256:" + Sha },
+            new { name = asset, browser_download_url = url ?? $"https://github.com/Hiarni/Gimbo-Wall/releases/download/{tag}/{asset}", size = 6_400_000, digest = "sha256:" + Sha.ToUpperInvariant() },
+        },
+    });
+
+    [Fact]
+    public void PicksSetupAndChecksSignature()
+    {
+        var (pub, sign) = SignatureTests.NewKey();
+        var wall = Catalog.Find("Gimbo-Wall")!;
+        var notes = "### Deutsch\n* Regeln gruppieren\n### English\n* Group rules\n<!-- gimbo-signature\nGimbo-Wall-Setup-v3.3.0.exe " + sign("Gimbo-Wall-Setup-v3.3.0.exe", Sha) + "\n-->";
+        var r = ReleaseClient.Parse(Json("v3.3.0", "Gimbo-Wall-Setup-v3.3.0.exe", notes), wall, pub)!;
+        Assert.Equal("3.3.0", r.VersionText);
+        Assert.Equal("Gimbo-Wall-Setup-v3.3.0.exe", r.AssetName);
+        Assert.Equal(Sha, r.Sha256);
+        Assert.True(r.Signed);
+        Assert.Single(r.News);
+        Installer.CheckTrust(wall, r);
+    }
+
+    [Fact]
+    public void OldSignedPackageUnderNewTagIsNotSigned()
+    {
+        var (pub, sign) = SignatureTests.NewKey();
+        var wall = Catalog.Find("Gimbo-Wall")!;
+        // Setup der alten Version, aber im Release v3.4.0: passt nicht zum Muster der Version
+        var notes = "Gimbo-Wall-Setup-v3.3.0.exe " + sign("Gimbo-Wall-Setup-v3.3.0.exe", Sha);
+        var r = ReleaseClient.Parse(Json("v3.4.0", "Gimbo-Wall-Setup-v3.3.0.exe", notes), wall, pub)!;
+        Assert.False(r.Signed);
+        Assert.Throws<InvalidOperationException>(() => Installer.CheckTrust(wall, r));
+    }
+
+    [Fact]
+    public void ForeignDownloadUrlIsRejected()
+    {
+        var (pub, sign) = SignatureTests.NewKey();
+        var wall = Catalog.Find("Gimbo-Wall")!;
+        var notes = "Gimbo-Wall-Setup-v3.3.0.exe " + sign("Gimbo-Wall-Setup-v3.3.0.exe", Sha);
+        var r = ReleaseClient.Parse(Json("v3.3.0", "Gimbo-Wall-Setup-v3.3.0.exe", notes, url: "https://github.com/Fremd/Gimbo-Wall/releases/download/v3.3.0/Gimbo-Wall-Setup-v3.3.0.exe"), wall, pub)!;
+        Assert.True(r.Signed);
+        Assert.Throws<InvalidOperationException>(() => Installer.CheckTrust(wall, r));
+    }
+
+    [Fact]
+    public void DraftIsIgnored()
+    {
+        var wall = Catalog.Find("Gimbo-Wall")!;
+        Assert.Null(ReleaseClient.Parse(Json("v3.3.0", "Gimbo-Wall-Setup-v3.3.0.exe", "", draft: true), wall));
+    }
+}
+
+public class CatalogTests
+{
+    [Theory]
+    [InlineData("Gimbo-Backup", "Gimbo-Backup-Setup-v2.8.0.exe")]
+    [InlineData("Gimbo-Converter", "Gimbo-Converter-Setup-v4.0.5.exe")]
+    [InlineData("Gimbo-Defragger", "Gimbo-Defragger-Setup-v3.0.4.exe")]
+    [InlineData("Gimbo-Wall", "Gimbo-Wall-Setup-v3.2.1.exe")]
+    [InlineData("Gimbo-Viewer", "Gimbo-Viewer-Setup-v1.1.0.exe")]
+    [InlineData("Gimbo-Air", "Gimbo-Air-Setup-v1.4.0.exe")]
+    [InlineData("Gimbo-Bench", "Gimbo-Bench-Setup-v1.9.6.exe")]
+    [InlineData("Gimbo-Covery", "Gimbo-Covery-Setup-v1.2.1.exe")]
+    [InlineData("Gimbo-Audioman", "Gimbo-Audioman-Setup-v1.3.2.exe")]
+    [InlineData("Gimbo-Locker", "Gimbo-Locker-Setup-v1.2.2.exe")]
+    [InlineData("Gimbo-Stats", "GimboStats-Setup-3.5.5-x64.exe")]
+    [InlineData("GUI-for-IPBan", "GUI-for-IPBan-Setup-v1.1.3.exe")]
+    [InlineData("Gimbo-Updater", "Gimbo-Updater-Setup-v0.1.0.exe")]
+    public void SetupPatternMatchesRealAssetName(string repo, string asset)
+    {
+        var app = Catalog.Find(repo)!;
+        Assert.Matches(app.SetupPattern, asset);
+        Assert.DoesNotMatch(app.SetupPattern, asset.Replace(".exe", ".zip"));
+    }
+
+    [Fact]
+    public void ReposAndKeysAreUnique()
+    {
+        Assert.Equal(Catalog.All.Count, Catalog.All.Select(a => a.Repo).Distinct().Count());
+        Assert.Equal(Catalog.All.Count, Catalog.All.Select(a => a.UninstallKey).Distinct().Count());
+        foreach (var a in Catalog.All.Where(a => a.UninstallKey.EndsWith("_is1")))
+            Assert.True(Guid.TryParse(a.UninstallKey[1..^5], out _), a.Repo);
+    }
+}
+
+public class DetectorTests
+{
+    private static readonly AppInfo Converter = Catalog.Find("Gimbo-Converter")!;
+
+    [Theory]
+    [InlineData("\"C:\\P\\App.exe\",0", "C:\\P\\App.exe")]
+    [InlineData("C:\\P\\App.exe,0", "C:\\P\\App.exe")]
+    [InlineData("C:\\P\\App.exe", "C:\\P\\App.exe")]
+    public void IconPath(string raw, string expected) => Assert.Equal(expected, Detector.IconPath(raw));
+
+    [Fact]
+    public void FindsOldExeName()
+    {
+        var i = Detector.FromValues(Converter, "4.0.5", @"C:\Users\x\AppData\Local\Programs\Gimbo Converter\", null, false,
+            p => p.EndsWith("Gimbo Konverter.exe"))!;
+        Assert.Equal("4.0.5", i.VersionText);
+        Assert.EndsWith("Gimbo Konverter.exe", i.Exe);
+        Assert.Equal(@"C:\Users\x\AppData\Local\Programs\Gimbo Converter", i.Folder);
+    }
+
+    [Fact]
+    public void FolderFromIconWhenLocationMissing()
+    {
+        var i = Detector.FromValues(Converter, "4.0.5", null, @"C:\X\Gimbo Converter.exe", true, _ => true)!;
+        Assert.Equal(@"C:\X", i.Folder);
+        Assert.True(i.PerMachine);
+    }
+
+    [Fact]
+    public void NoVersionNoInstall() => Assert.Null(Detector.FromValues(Converter, "", "C:\\X", null, false, _ => true));
+}
+
+public class SettingsTests
+{
+    [Fact]
+    public void PerAppPolicy()
+    {
+        var s = new AppSettings { Mode = UpdateMode.Notify };
+        s.For("Gimbo-Wall").Policy = AppPolicy.Auto;
+        s.For("Gimbo-Bench").Policy = AppPolicy.Ignore;
+        Assert.Equal(UpdateMode.Auto, s.Effective("Gimbo-Wall"));
+        Assert.Equal(UpdateMode.Off, s.Effective("Gimbo-Bench"));
+        Assert.Equal(UpdateMode.Notify, s.Effective("Gimbo-Viewer"));
+        s.Mode = UpdateMode.Off;
+        Assert.Equal(UpdateMode.Off, s.Effective("Gimbo-Wall"));
+    }
+
+    [Fact]
+    public void RoundTrip()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gu-test-" + Guid.NewGuid().ToString("N")[..6]);
+        try
+        {
+            var store = new SettingsStore(dir);
+            var s = new AppSettings { Mode = UpdateMode.Auto, CheckHours = 12 };
+            s.For("gimbo-wall").SkipVersion = "3.3.0";
+            s.AddHistory("Gimbo-Wall", "3.2.1", true);
+            store.Save(s);
+            var t = store.Load();
+            Assert.Equal(UpdateMode.Auto, t.Mode);
+            Assert.Equal(12, t.CheckHours);
+            Assert.Equal("3.3.0", t.For("Gimbo-Wall").SkipVersion);
+            Assert.Single(t.History);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+}
+
+public class AdminTests
+{
+    [Fact]
+    public void TaskXmlEscapesUserAndRunsOnlyTheAdminArgument()
+    {
+        var xml = AdminBridge.TaskXml(@"C:\Program Files\Gimbo Updater\Gimbo Updater.exe", "PC\\a<b");
+        Assert.Contains("PC\\a&lt;b", xml);
+        Assert.Contains("<Arguments>--admin-run</Arguments>", xml);
+        Assert.Contains("<RunLevel>HighestAvailable</RunLevel>", xml);
+        Assert.DoesNotContain("<Triggers>", xml);
+        System.Xml.Linq.XDocument.Parse(xml.TrimStart());
+    }
+
+    [Fact]
+    public void OnlyProgramFilesIsProtected()
+    {
+        Assert.True(AdminBridge.ExeIsProtected(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Gimbo Updater", "Gimbo Updater.exe")));
+        Assert.False(AdminBridge.ExeIsProtected(Path.Combine(Path.GetTempPath(), "Gimbo Updater.exe")));
+        Assert.False(AdminBridge.ExeIsProtected(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) + "X\\a.exe"));
+    }
+}
+
+/// <summary>Gegen GitHub (übersprungen ohne Netz): echte Releases müssen signiert erkannt werden.</summary>
+public class LiveTests
+{
+    [SkippableTheory]
+    [InlineData("Gimbo-Covery")]
+    [InlineData("Gimbo-Stats")]
+    public async Task RealReleaseIsSigned(string repo)
+    {
+        using var http = ReleaseClient.CreateHttp("test");
+        Release? r;
+        try
+        {
+            r = await new ReleaseClient(http).LatestAsync(Catalog.Find(repo)!);
+        }
+        catch (ReleaseException ex)
+        {
+            Skip.If(true, "GitHub nicht erreichbar: " + ex.Kind + " " + ex.Message + " " + ex.InnerException?.Message);
+            return;
+        }
+        Assert.NotNull(r);
+        Assert.True(r!.Signed, $"{repo} {r.VersionText}: {r.AssetName} nicht signiert erkannt");
+    }
+}
