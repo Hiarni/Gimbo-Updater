@@ -66,11 +66,12 @@ jobs:
         timeout-minutes: 45
         run: dotnet test app/tests/GimboUpdater.Core.Tests -c Release --logger "console;verbosity=normal" --blame-hang-timeout 15m --blame-hang-dump-type none
 
-      - name: Programm bauen (eine EXE, ohne Installation)
+      # Die WPF-DLLs bleiben neben der EXE: ausgepackt nach %TEMP% würde die Admin-Aufgabe sie aus einem Ordner laden, den der Benutzer ändern kann.
+      - name: Programm bauen (EXE und WPF-DLLs, ohne Installation)
         timeout-minutes: 20
         run: >
           dotnet publish app/src/GimboUpdater.App -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:PublishSingleFile=true
           -p:EnableCompressionInSingleFile=false -p:PublishReadyToRun=true -p:DebugType=none -o publish
 
       - name: EXE mit Leerzeichen benennen und ZIP packen
@@ -78,7 +79,7 @@ jobs:
         run: |
           Rename-Item 'publish\GimboUpdater.exe' 'Gimbo Updater.exe'
           Copy-Item 'LICENSE' 'publish\LICENSE.txt'
-          Compress-Archive -Path 'publish\Gimbo Updater.exe', 'publish\LICENSE.txt' -DestinationPath 'Gimbo-Updater.zip' -CompressionLevel Optimal
+          Compress-Archive -Path 'publish\*' -DestinationPath 'Gimbo-Updater.zip' -CompressionLevel Optimal
           Get-Item 'publish\Gimbo Updater.exe', 'Gimbo-Updater.zip' | Format-Table Name, Length
 
       - name: Setup bauen (Inno Setup, Installation nach Programme)
