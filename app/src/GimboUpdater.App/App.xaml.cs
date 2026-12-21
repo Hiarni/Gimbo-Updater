@@ -103,7 +103,7 @@ public partial class App : Application
         TrayIcon = new Tray();
         Vm.Announce += (title, text) => Toast.Notify(title, text);
         Vm.Detect();
-        Vm.RefreshAdmin();
+        var admin = Vm.RefreshAdmin();
         Installer.Cleanup(MainViewModel.UserDownloads);
 
         // still im Infobereich: Autostart und nach dem eigenen Update über die Admin-Aufgabe
@@ -111,7 +111,14 @@ public partial class App : Application
                           && st.Phase == AdminPhase.Installing && st.Version == VersionText && DateTime.UtcNow - st.At < TimeSpan.FromMinutes(10);
         if (selfUpdated) Toast.Notify(L.T("Gimbo Updater aktualisiert", "Gimbo Updater updated"), L.T($"Version {VersionText} läuft.", $"Version {VersionText} is running."));
         else if (!args.Contains("--tray")) ShowWindow();
-        _ = Vm.CheckAsync(manual: false);
+        // erst wissen, ob die Admin-Aufgabe da ist, sonst würde „Automatisch“ Apps unter „Programme“ mit UAC-Abfrage installieren
+        _ = FirstCheckAsync(admin);
+    }
+
+    private static async Task FirstCheckAsync(Task admin)
+    {
+        await admin;
+        await Vm.CheckAsync(manual: false);
     }
 
     private static int Try(Action a)

@@ -45,7 +45,7 @@ internal static class Screenshots
     private static void Fill(MainViewModel vm)
     {
         var s = vm.Settings;
-        vm.RefreshAdmin(); // Beispiel: Admin-Aufgabe eingerichtet, wie nach dem Setup
+        _ = vm.RefreshAdmin(); // Beispiel: Admin-Aufgabe eingerichtet, wie nach dem Setup
         s.LastCheck = DateTime.Today.AddHours(9).AddMinutes(41);
         s.Mode = UpdateMode.Notify;
         s.History.Add(new HistoryEntry { Repo = "Gimbo-Air", Version = "1.2.0", At = DateTime.Today.AddDays(-1).AddHours(18).AddMinutes(12) });

@@ -244,22 +244,25 @@ public sealed partial class MainViewModel : ObservableObject
         if (fresh.Count == 0) return;
         Save();
         if (!Settings.Notify) return;
-        var auto = fresh.All(i => Settings.Effective(i.Repo) == UpdateMode.Auto && i.Release!.Signed);
+        var auto = fresh.All(i => Settings.Effective(i.Repo) == UpdateMode.Auto && i.Release!.Signed && Quiet(i));
         var title = fresh.Count == 1 ? L.T($"Update für {fresh[0].Name}", $"Update for {fresh[0].Name}") : L.T($"{fresh.Count} Updates für Gimbo-Apps", $"{fresh.Count} updates for Gimbo apps");
         var text = string.Join(" · ", fresh.Select(i => i.Name.Replace("Gimbo ", "") + " " + i.Release!.VersionText));
         if (auto) text += L.T(" · wird automatisch installiert", " · installs automatically");
         Announce?.Invoke(title, text);
     }
 
+    /// <summary>Automatisch nie mit UAC-Abfrage: ohne Admin-Aufgabe bleiben Apps unter „Programme“ zum Klicken stehen.</summary>
+    private bool Quiet(AppItem i) => AdminReady || i.Installed is not { PerMachine: true };
+
     private async Task AutoInstallAsync()
     {
         foreach (var i in Updates.ToList())
         {
-            if (Settings.Effective(i.Repo) != UpdateMode.Auto || i.Release is not { Signed: true } r || Skipped(i) || i.IsBusy) continue;
+            if (Settings.Effective(i.Repo) != UpdateMode.Auto || i.Release is not { Signed: true } r || Skipped(i) || i.IsBusy || !Quiet(i)) continue;
             if (i.Info.IsSelf) continue; // das Programm selbst zuletzt
             await InstallAsync(i, force: false, automatic: true);
         }
-        if (Settings.Effective(Self.Repo) == UpdateMode.Auto && Self.HasUpdate && Self.Release!.Signed && !Self.IsBusy && Busy is null)
+        if (Settings.Effective(Self.Repo) == UpdateMode.Auto && Self.HasUpdate && Self.Release!.Signed && !Self.IsBusy && Busy is null && Quiet(Self))
             await InstallAsync(Self, force: true, automatic: true);
     }
 
@@ -586,14 +589,14 @@ public sealed partial class MainViewModel : ObservableObject
             ? L.T("nicht eingerichtet · Windows fragt bei jedem Update nach Adminrechten", "not set up · Windows asks for administrator rights on every update")
             : L.T("nur mit installiertem Gimbo Updater (Setup)", "only with Gimbo Updater installed (setup)");
 
-    public void RefreshAdmin()
+    public async Task RefreshAdmin()
     {
         if (_demo)
         {
             AdminReady = true;
             return;
         }
-        Task.Run(AdminBridge.IsRegistered).ContinueWith(t => Application.Current.Dispatcher.Invoke(() => AdminReady = t.Result));
+        AdminReady = await Task.Run(AdminBridge.IsRegistered);
     }
 
     [RelayCommand]
@@ -609,7 +612,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // UAC abgelehnt
         }
-        RefreshAdmin();
+        await RefreshAdmin();
     }
 
     // ---------- Programm selbst
