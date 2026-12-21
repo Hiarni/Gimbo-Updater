@@ -343,6 +343,42 @@ public class InstallerTests
         }
     }
 
+    private sealed class Serve(byte[] body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+    }
+
+    private static Release SignedFor(byte[] good) => new(new Version(3, 3, 0), "v3.3.0", "Gimbo-Wall-Setup-v3.3.0.exe",
+        new Uri("https://github.com/Hiarni/Gimbo-Wall/releases/download/v3.3.0/Gimbo-Wall-Setup-v3.3.0.exe"), good.Length,
+        Convert.ToHexString(SHA256.HashData(good)).ToLowerInvariant(), true, [], new Uri("https://github.com/Hiarni/Gimbo-Wall"), null);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DownloadKeepsOnlyMatchingSetup(bool intact)
+    {
+        var good = "richtiges Setup"u8.ToArray();
+        var folder = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        using var http = new HttpClient(new Serve(intact ? good : "verändertes Setup"u8.ToArray()));
+        try
+        {
+            var release = SignedFor(good);
+            var load = Installer.DownloadAsync(http, Catalog.Find("Gimbo-Wall")!, release, folder);
+            if (intact)
+                Assert.Equal(good, File.ReadAllBytes(await load));
+            else
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => load);
+                Assert.Empty(Directory.GetFiles(folder)); // weder Setup noch .part bleibt liegen
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public async Task CancelStaysACancel()
     {
