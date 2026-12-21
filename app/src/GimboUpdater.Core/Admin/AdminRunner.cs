@@ -23,7 +23,7 @@ public static class AdminRunner
         try
         {
             var downloads = Path.Combine(AppContext.BaseDirectory, "downloads");
-            using var http = ReleaseClient.CreateHttp(version);
+            using var http = ReleaseClient.CreateHttp(version, MachineProxy.Get());
             var client = new ReleaseClient(http);
             // Aufträge, die während der Arbeit dazukommen, noch mitnehmen
             for (var round = 0; round < 10; round++)

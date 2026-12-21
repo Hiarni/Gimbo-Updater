@@ -435,6 +435,28 @@ public class InstallerTests
     }
 }
 
+public class ProxyTests
+{
+    [Theory]
+    [InlineData("proxy.firma.at:3128", "http://proxy.firma.at:3128/")]
+    [InlineData("http=a.local:80;https=b.local:8443", "http://b.local:8443/")]
+    [InlineData("http=a.local:80", "http://a.local/")]
+    public void PicksTheProxyForHttps(string setting, string expected) =>
+        Assert.Equal(expected, MachineProxy.Create(setting, null)!.Address!.ToString());
+
+    [Fact]
+    public void BypassListAndLocal()
+    {
+        var p = MachineProxy.Create("p:8080", "<local>;*.intern.at")!;
+        Assert.True(p.BypassProxyOnLocal);
+        Assert.True(p.IsBypassed(new Uri("https://server.intern.at/")));
+        Assert.False(p.IsBypassed(new Uri("https://api.github.com/")));
+    }
+
+    [Fact]
+    public void NoProxyIsNull() => Assert.Null(MachineProxy.Create("", null));
+}
+
 public class RunningTests
 {
     [Fact]

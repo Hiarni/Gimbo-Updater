@@ -34,9 +34,10 @@ public sealed class ReleaseClient
         _cache = cache ?? new Dictionary<string, (string ETag, string Json)>(StringComparer.OrdinalIgnoreCase);
     }
 
-    public static HttpClient CreateHttp(string version)
+    public static HttpClient CreateHttp(string version, System.Net.IWebProxy? proxy = null)
     {
-        var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
+        var http = proxy is null ? new HttpClient() : new HttpClient(new SocketsHttpHandler { Proxy = proxy, UseProxy = true });
+        http.Timeout = TimeSpan.FromMinutes(20);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("GimboUpdater/" + version);
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
