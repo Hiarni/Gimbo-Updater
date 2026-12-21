@@ -12,6 +12,19 @@
 
 </div>
 
+## 1.0.3
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Die portable EXE lässt sich nicht mehr als Admin-Aufgabe starten, die ihre DLLs aus einem beschreibbaren Ordner lädt |
+
+</details>
+
 ## 1.0.2
 
 <details>

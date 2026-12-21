@@ -12,6 +12,19 @@
 
 </div>
 
+## 1.0.3
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | The portable EXE can no longer be run as the admin task, which would load its DLLs from a writable folder |
+
+</details>
+
 ## 1.0.2
 
 <details>
