@@ -1,4 +1,4 @@
-; Gimbo Updater Setup (Inno Setup 6): iscc /DAppVersion=X.Y.Z /DSourceDir=..\publish installer\GimboUpdater.iss
+; Gimbo Updater Setup (Inno Setup 6): iscc /DAppVersion=X.Y.Z /DSourceDir=..\publish-setup installer\GimboUpdater.iss
 ; Nach "Programme" mit Adminrechten. Das Setup richtet die Aufgabe "\Gimbo Updater\Admin-Updates" ein: Sie läuft mit
 ; höchsten Rechten, installiert aber nur Gimbo-Apps mit gültiger Signatur, die sie selbst von GitHub lädt.
 ; Die App selbst läuft ohne Adminrechte. AppId nie ändern (Updates).
@@ -7,7 +7,7 @@
   #define AppVersion "0.0.0"
 #endif
 #ifndef SourceDir
-  #define SourceDir "..\publish"
+  #define SourceDir "..\publish-setup"
 #endif
 #define AppName "Gimbo Updater"
 #define AppExe "Gimbo Updater.exe"

@@ -17,7 +17,7 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 
 [**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
-<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP · läuft ohne Adminrechte, das Setup richtet Updates für Apps unter „Programme“ ohne Nachfrage ein · Oberfläche Deutsch und Englisch</sub>
+<sub>Windows 10/11 (64 Bit) · Setup oder portable ZIP (eine einzige EXE) · läuft ohne Adminrechte, das Setup richtet Updates für Apps unter „Programme“ ohne Nachfrage ein · Oberfläche Deutsch und Englisch</sub>
 
 </div>
 
