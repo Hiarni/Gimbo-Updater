@@ -59,7 +59,7 @@ Erkannt wird über den Eintrag des Setups in Windows. Eine portabel entpackte Ap
 
 Sechs Gimbo-Apps liegen unter „Programme“ und brauchen für ein Update Adminrechte (Wall, Backup, Defragger, Covery, Locker, GUI für IPBan).
 Das Setup legt dafür die Aufgabe `\Gimbo Updater\Admin-Updates` an. Gimbo Updater selbst läuft ohne Adminrechte und legt in der Aufgabe nur die **Namen** der Apps ab.
-Die Aufgabe holt Release und Datei selbst von GitHub, prüft Signatur und Prüfsumme und installiert still. Ohne die Aufgabe (portable ZIP) fragt Windows bei jedem solchen Update nach.
+Die Aufgabe holt Release und Datei selbst von GitHub, prüft Signatur und Prüfsumme und installiert still. Ohne die Aufgabe (portable ZIP) fragt Windows bei jedem solchen Update nach, darum installiert „Automatisch“ diese Apps dann nicht von selbst, sondern meldet sie nur.
 
 ![Einstellungen](docs/screenshots/settings.png)
 
