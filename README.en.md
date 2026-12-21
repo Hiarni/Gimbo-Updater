@@ -10,12 +10,12 @@
 
 Finds installed Gimbo apps · checks for updates regularly · installs on click or automatically · Gimbo signature only · shows more Gimbo apps
 
-![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Updater?label=Version&color=14b8c4)
+![Version](https://img.shields.io/github/v/release/Hiarni/Gimbo-Updater?label=Version&color=5b6cff)
 ![Windows](https://img.shields.io/badge/Windows-10%2F11-0078d4?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nd2hpdGUnPjxwYXRoIGQ9J00zIDNoMThhMSAxIDAgMCAxIDEgMXYxMmExIDEgMCAwIDEtMSAxaC03djJoM3YySDd2LTJoM3YtMkgzYTEgMSAwIDAgMS0xLTFWNGExIDEgMCAwIDEgMS0xem0xIDJ2MTBoMTZWNXonLz48L3N2Zz4%3D&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET_10-WPF-512bd4?logo=dotnet&logoColor=white)
 ![License](https://img.shields.io/badge/License-GPL--3.0-f5a623)
 
-[**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changes**](CHANGELOG.en.md)
+[**Download**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
 <sub>Windows 10/11 (64-bit) · setup or portable ZIP · runs without administrator rights, the setup enables prompt-free updates for apps under “Program Files” · German and English interface</sub>
 
