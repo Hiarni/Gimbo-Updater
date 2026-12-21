@@ -12,12 +12,13 @@
 
 </div>
 
-## 0.1.0
+## 1.0.0
 
 - Findet alle installierten Gimbo-Apps für Windows und zeigt neue Versionen mit „Was ist neu“
 - Installiert auf Klick, alle auf einmal oder automatisch, nur mit gültiger Gimbo-Signatur
 - Laufende Apps werden erst nach dem Schließen aktualisiert, **Jetzt** schließt sie und startet sie danach wieder
-- Apps unter „Programme“ ohne UAC-Abfrage über eine geschützte Aufgabe des Setups
+- Apps unter „Programme“ ohne UAC-Abfrage über eine geschützte Aufgabe des Setups, die nur signierte Gimbo-Setups installiert
 - Je App: automatisch, nur Hinweis oder ignorieren, eine Version überspringen
 - Zeigt weitere Gimbo-Apps zum Installieren
 - Im Infobereich: Karte mit Updates und Verlauf, eigenes Menü und Meldung bei neuen Versionen
+- Hält sich selbst aktuell, ebenfalls nur mit gültiger Signatur
