@@ -93,11 +93,12 @@ internal static class Screenshots
 
     private static Task Shoot(Window w, string file)
     {
-        var dpi = VisualTreeHelper.GetDpi(w);
+        // immer doppelte Auflösung, unabhängig vom Bildschirm: scharf auf der Website und auf hochauflösenden Bildschirmen
+        const double scale = 2;
         var root = (FrameworkElement)w.Content;
         var size = new Size(root.ActualWidth, root.ActualHeight);
-        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * dpi.DpiScaleX), (int)Math.Ceiling(size.Height * dpi.DpiScaleY),
-            96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale),
+            96 * scale, 96 * scale, PixelFormats.Pbgra32);
         // Hintergrund des Fensters mitmalen (Fluent malt ihn am Fenster, nicht am Inhalt)
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
