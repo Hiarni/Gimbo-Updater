@@ -286,6 +286,32 @@ public class AdminTests
     }
 
     [Fact]
+    public void UsersCanStillDropRequestsIntoTheSecuredFolder()
+    {
+        var root = TempDir();
+        var dir = Path.Combine(root, "requests");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            // ohne den Besitzer: den setzen darf nur ein Prozess mit Adminrechten
+            var acl = AdminBridge.RequestAcl();
+            acl.SetOwner(System.Security.Principal.WindowsIdentity.GetCurrent().User!);
+            new DirectoryInfo(dir).SetAccessControl(acl);
+            Assert.True(new DirectoryInfo(dir).GetAccessControl().AreAccessRulesProtected);
+
+            // wie AdminBridge.Request: erst .tmp, dann umbenennen (als Benutzer ohne Adminrechte)
+            var file = Path.Combine(dir, "x.json");
+            File.WriteAllText(file + ".tmp", "{}");
+            File.Move(file + ".tmp", file);
+            Assert.True(File.Exists(file));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void TakeRequestsIgnoresJunction()
     {
         var root = TempDir();

@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Security;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -75,8 +77,8 @@ public static class AdminBridge
         File.Move(file + ".tmp", file);
     }
 
-    /// <summary>Holt alle Aufträge und löscht sie; kaputte Dateien zählen nicht.</summary>
-    public static List<AdminRequest> TakeRequests() => TakeRequests(RequestDir);
+    /// <summary>Holt alle Aufträge und löscht sie; kaputte Dateien zählen nicht. Nur aus Ordnern, die Administratoren gehören.</summary>
+    public static List<AdminRequest> TakeRequests() => OwnedByAdmins(DataDir) && OwnedByAdmins(RequestDir) ? TakeRequests(RequestDir) : [];
 
     /// <summary>
     /// Benutzer dürfen den Auftragsordner löschen und neu anlegen, auch als Verknüpfung auf einen fremden Ordner.
@@ -130,6 +132,74 @@ public static class AdminBridge
         return new Dictionary<string, AdminState>(StringComparer.OrdinalIgnoreCase);
     }
 
+    private static readonly SecurityIdentifier Admins = new(WellKnownSidType.BuiltinAdministratorsSid, null);
+    private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
+
+    private static bool OwnedByAdmins(string dir)
+    {
+        try
+        {
+            var owner = new DirectoryInfo(dir).GetAccessControl().GetOwner(typeof(SecurityIdentifier));
+            return owner == Admins || owner == LocalSystem;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SystemException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Im Prozess mit Adminrechten (Register): Datenordner und Auftragsordner gehören Administratoren und haben eigene, nicht
+    /// geerbte Rechte. Hat ein Benutzer einen davon vorher angelegt (in ProgramData darf er das) oder durch eine Verknüpfung
+    /// ersetzt, wird er beiseitegeschoben und neu angelegt; sonst könnte er ihn später gegen eine Verknüpfung tauschen.
+    /// </summary>
+    internal static void SecureFolders()
+    {
+        foreach (var dir in new[] { DataDir, RequestDir })
+        {
+            var info = new DirectoryInfo(dir);
+            if (info.Exists && (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || !OwnedByAdmins(dir)))
+            {
+                // Verschieben geht immer (Administratoren dürfen in ProgramData löschen), Löschen des Inhalts vielleicht nicht
+                var aside = dir + ".alt-" + Guid.NewGuid().ToString("N")[..8];
+                Directory.Move(dir, aside);
+                try { Directory.Delete(aside, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            Directory.CreateDirectory(dir);
+        }
+        new DirectoryInfo(DataDir).SetAccessControl(DataAcl());
+        new DirectoryInfo(RequestDir).SetAccessControl(RequestAcl());
+    }
+
+    private static DirectorySecurity Protected()
+    {
+        var acl = new DirectorySecurity();
+        acl.SetOwner(Admins);
+        acl.SetAccessRuleProtection(true, false);
+        foreach (var sid in new[] { LocalSystem, Admins })
+            acl.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        return acl;
+    }
+
+    private static readonly SecurityIdentifier Users = new(WellKnownSidType.BuiltinUsersSid, null);
+
+    /// <summary>Datenordner: Benutzer dürfen nur lesen.</summary>
+    internal static DirectorySecurity DataAcl()
+    {
+        var acl = Protected();
+        acl.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        return acl;
+    }
+
+    /// <summary>Auftragsordner: Benutzer dürfen Dateien anlegen und die eigenen ändern, den Ordner aber weder löschen noch umbenennen.</summary>
+    internal static DirectorySecurity RequestAcl()
+    {
+        var acl = Protected();
+        acl.AddAccessRule(new FileSystemAccessRule(Users, FileSystemRights.ReadAndExecute | FileSystemRights.CreateFiles, InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.CreatorOwnerSid, null), FileSystemRights.FullControl, InheritanceFlags.ObjectInherit, PropagationFlags.InheritOnly, AccessControlType.Allow));
+        return acl;
+    }
+
     /// <summary>Lesen, ohne der Aufgabe das Ersetzen der Datei zu versperren (die Oberfläche liest jede halbe Sekunde).</summary>
     internal static FileStream OpenShared(string file) => new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
@@ -167,7 +237,7 @@ public static class AdminBridge
     public static void Register(string exe)
     {
         if (!ExeIsProtected(exe)) throw new SecurityException("Gimbo Updater must be installed under Program Files to register the admin task.");
-        Directory.CreateDirectory(RequestDir);
+        SecureFolders();
         var xml = TaskXml(exe);
         // nicht in TEMP: dort könnte ein Programm des Benutzers die Datei tauschen, bevor schtasks sie liest
         var file = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(exe))!, $"task-{Guid.NewGuid():N}.xml");
