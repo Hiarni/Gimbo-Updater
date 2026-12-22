@@ -12,6 +12,11 @@
 
 </div>
 
+## 1.2.0
+
+- Saves the portable version of any Windows app to “Downloads” with one click
+- New second column “More from Hiarni” with apps for Android, Fire TV and Android TV and with add-ons to download
+
 ## 1.1.0
 
 - Now also detects and updates Materialmanager, which has signed updates like the Gimbo apps
