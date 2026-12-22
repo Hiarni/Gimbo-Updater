@@ -32,14 +32,17 @@ public static class FileSaver
         IProgress<(long Done, long Total)>? progress = null, CancellationToken ct = default)
     {
         CheckSource(owner, repo, asset.Url);
+        // ohne Prüfsumme ließe sich eine unterwegs veränderte Datei nicht erkennen
+        if (asset.Sha256 is not { } sha)
+            throw new InvalidOperationException(L.T("GitHub nennt für diese Datei keine Prüfsumme, sie wird nicht gespeichert.", "GitHub lists no checksum for this file, so it is not saved."));
         Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, Path.GetFileName(asset.Name));
-        if (File.Exists(target) && asset.Sha256 is { } known && await Installer.HashAsync(target, ct).ConfigureAwait(false) == known) return target;
+        if (File.Exists(target) && await Installer.HashAsync(target, ct).ConfigureAwait(false) == sha) return target;
         var part = Path.Combine(folder, Path.GetFileName(asset.Name) + "." + Guid.NewGuid().ToString("N")[..8] + ".part");
         try
         {
             await FetchAsync(http, asset.Url, part, asset.Size, progress, ct).ConfigureAwait(false);
-            if (asset.Sha256 is { } sha && await Installer.HashAsync(part, ct).ConfigureAwait(false) != sha)
+            if (await Installer.HashAsync(part, ct).ConfigureAwait(false) != sha)
                 throw new InvalidOperationException(L.T("Die geladene Datei ist beschädigt (Prüfsumme stimmt nicht).", "The downloaded file is damaged (checksum mismatch)."));
             target = FreeName(target);
             File.Move(part, target);

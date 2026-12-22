@@ -634,6 +634,10 @@ public class InstallerTests
             Assert.Equal(Path.Combine(folder, "Gimbo-Wall-v3.3.0 (2).zip"), second);
             Assert.Equal("eigene Datei des Benutzers", File.ReadAllText(first));
             Assert.Throws<InvalidOperationException>(() => FileSaver.CheckSource("Hiarni", "Gimbo-Air", asset.Url));
+            // ohne Prüfsumme von GitHub wird nichts gespeichert
+            var unknown = asset with { Name = "ohne.zip", Sha256 = null };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => FileSaver.SaveAsync(http, "Hiarni", "Gimbo-Wall", unknown, folder));
+            Assert.False(File.Exists(Path.Combine(folder, "ohne.zip")));
         }
         finally
         {
