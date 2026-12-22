@@ -12,6 +12,19 @@
 
 </div>
 
+## 1.2.2
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | A found update moves up to “Updates” right away instead of only when the check has finished; the check itself is much faster |
+
+</details>
+
 ## 1.2.1
 
 <details>

@@ -12,6 +12,19 @@
 
 </div>
 
+## 1.2.2
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein gefundenes Update rutscht sofort nach oben zu „Updates“ und nicht erst am Ende der Suche; die Suche selbst ist deutlich schneller |
+
+</details>
+
 ## 1.2.1
 
 <details>
