@@ -28,16 +28,20 @@ public sealed record Release(
 /// <summary>Eine Datei eines Releases. <paramref name="Sha256"/> ist GitHubs Prüfsumme der Datei; <paramref name="Signed"/>: mit dem Gimbo-Schlüssel signiert.</summary>
 public sealed record ReleaseAsset(string Name, Uri Url, long Size, string? Sha256, bool Signed);
 
-/// <summary>Neuestes Release eines Repos über die GitHub-API, mit ETag (eine unveränderte Antwort zählt nicht gegen das Limit).</summary>
+/// <summary>
+/// Neuestes Release eines Repos. Ohne Anmeldung erlaubt die GitHub-API 60 Abfragen je Stunde und Anschluss, auch „unverändert“ (304) zählt.
+/// Deshalb erst die Atom-Liste der Releases (github.com, zählt nicht gegen das Limit) mit ETag: ist sie unverändert, gilt die gemerkte
+/// Antwort der API; nur wenn sich ein Release geändert hat, wird die API gefragt.
+/// </summary>
 public sealed class ReleaseClient
 {
     private readonly HttpClient _http;
-    private readonly Dictionary<string, (string ETag, string Json)> _cache;
+    private readonly Dictionary<string, (string ETag, string Json, string Feed)> _cache;
 
-    public ReleaseClient(HttpClient http, Dictionary<string, (string ETag, string Json)>? cache = null)
+    public ReleaseClient(HttpClient http, Dictionary<string, (string ETag, string Json, string Feed)>? cache = null)
     {
         _http = http;
-        _cache = cache ?? new Dictionary<string, (string ETag, string Json)>(StringComparer.OrdinalIgnoreCase);
+        _cache = cache ?? new Dictionary<string, (string ETag, string Json, string Feed)>(StringComparer.OrdinalIgnoreCase);
     }
 
     public static HttpClient CreateHttp(string version, System.Net.IWebProxy? proxy = null)
@@ -50,8 +54,8 @@ public sealed class ReleaseClient
         return http;
     }
 
-    /// <summary>Gespeicherte ETags (über einen Neustart hinweg), damit der erste Lauf nach dem Start nicht das Limit füllt.</summary>
-    public Dictionary<string, (string ETag, string Json)> Cache => _cache;
+    /// <summary>Gespeicherte Antworten mit ETag der API und der Atom-Liste (über einen Neustart hinweg).</summary>
+    public Dictionary<string, (string ETag, string Json, string Feed)> Cache => _cache;
 
     /// <returns>null, wenn das Repo kein passendes Release hat.</returns>
     /// <exception cref="ReleaseException">Netz, Limit oder Repo nicht öffentlich.</exception>
@@ -65,10 +69,15 @@ public sealed class ReleaseClient
 
     private async Task<string> LatestJsonAsync(string owner, string repo, CancellationToken ct)
     {
+        (string ETag, string Json, string Feed)? cached;
+        lock (_cache) cached = _cache.TryGetValue(repo, out var c) ? c : null;
+        // erst die Atom-Liste (vor der API, damit eine Änderung dazwischen beim nächsten Mal auffällt)
+        var feed = await FeedTagAsync(owner, repo, cached?.Feed, ct).ConfigureAwait(false);
+        if (cached is { } known && feed is not null && feed == known.Feed) return known.Json;
+
         var url = $"https://api.github.com/repos/{owner}/{repo}/releases/latest";
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        lock (_cache)
-            if (_cache.TryGetValue(repo, out var c)) req.Headers.TryAddWithoutValidation("If-None-Match", c.ETag);
+        if (cached is { } k) req.Headers.TryAddWithoutValidation("If-None-Match", k.ETag);
         HttpResponseMessage resp;
         try
         {
@@ -85,9 +94,10 @@ public sealed class ReleaseClient
         using (resp)
         {
             string json;
-            if (resp.StatusCode == HttpStatusCode.NotModified)
+            if (resp.StatusCode == HttpStatusCode.NotModified && cached is { } same)
             {
-                lock (_cache) json = _cache[repo].Json;
+                json = same.Json;
+                lock (_cache) _cache[repo] = (same.ETag, same.Json, feed ?? "");
             }
             else if (resp.StatusCode == HttpStatusCode.NotFound)
             {
@@ -106,9 +116,30 @@ public sealed class ReleaseClient
                 if (!resp.IsSuccessStatusCode) throw new ReleaseException(ReleaseError.Offline, ((int)resp.StatusCode).ToString());
                 json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (resp.Headers.ETag?.ToString() is { Length: > 0 } etag)
-                    lock (_cache) _cache[repo] = (etag, json);
+                    lock (_cache) _cache[repo] = (etag, json, feed ?? "");
             }
             return json;
+        }
+    }
+
+    /// <summary>ETag der Atom-Liste der Releases; bei 304 der bekannte. null: nicht erreichbar, dann entscheidet die API.</summary>
+    private async Task<string?> FeedTagAsync(string owner, string repo, string? known, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"https://github.com/{owner}/{repo}/releases.atom");
+        if (known is { Length: > 0 }) req.Headers.TryAddWithoutValidation("If-None-Match", known);
+        try
+        {
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (resp.StatusCode == HttpStatusCode.NotModified) return known;
+            return resp.IsSuccessStatusCode && resp.Headers.ETag?.ToString() is { Length: > 0 } etag ? etag : null;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return null;
         }
     }
 

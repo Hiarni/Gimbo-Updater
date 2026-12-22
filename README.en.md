@@ -36,7 +36,7 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 | Area | What it does |
 |---|---|
 | **Overview** | Every Gimbo app for Windows: updates, installed and current, more to install |
-| **Checking** | At start, then every hour up to once a day; asks GitHub sparingly (unchanged answers do not count) |
+| **Checking** | At start, then every hour up to once a day; asks GitHub sparingly: first the release feed, which does not count against the GitHub limit, the API only after a change |
 | **Installing** | On click, all at once or automatically; a running app is only updated once it is closed, **Now** closes it and starts it again afterwards |
 | **Per app** | As set, automatic, notify only or ignore; a version can be skipped |
 | **What's new** | Taken from the app's changelog, right in the list |

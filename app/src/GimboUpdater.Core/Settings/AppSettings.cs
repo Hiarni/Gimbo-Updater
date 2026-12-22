@@ -142,14 +142,14 @@ public sealed class SettingsStore
         System.IO.File.Move(tmp, File, true);
     }
 
-    public Dictionary<string, (string ETag, string Json)> LoadCache()
+    public Dictionary<string, (string ETag, string Json, string Feed)> LoadCache()
     {
-        var d = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase);
+        var d = new Dictionary<string, (string, string, string)>(StringComparer.OrdinalIgnoreCase);
         try
         {
             if (System.IO.File.Exists(CacheFile) && JsonSerializer.Deserialize<Dictionary<string, string[]>>(System.IO.File.ReadAllText(CacheFile)) is { } raw)
                 foreach (var (k, v) in raw)
-                    if (v.Length == 2) d[k] = (v[0], v[1]);
+                    if (v.Length is 2 or 3) d[k] = (v[0], v[1], v.Length == 3 ? v[2] : ""); // ältere Fassungen ohne Atom-ETag
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -157,13 +157,13 @@ public sealed class SettingsStore
         return d;
     }
 
-    public void SaveCache(Dictionary<string, (string ETag, string Json)> cache)
+    public void SaveCache(Dictionary<string, (string ETag, string Json, string Feed)> cache)
     {
         try
         {
             Directory.CreateDirectory(Folder);
             Dictionary<string, string[]> raw;
-            lock (cache) raw = cache.ToDictionary(kv => kv.Key, kv => new[] { kv.Value.ETag, kv.Value.Json });
+            lock (cache) raw = cache.ToDictionary(kv => kv.Key, kv => new[] { kv.Value.ETag, kv.Value.Json, kv.Value.Feed });
             System.IO.File.WriteAllText(CacheFile, JsonSerializer.Serialize(raw));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

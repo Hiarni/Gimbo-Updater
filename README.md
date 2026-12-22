@@ -36,7 +36,7 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 | Bereich | Was es tut |
 |---|---|
 | **Übersicht** | Alle Gimbo-Apps für Windows: Updates, installiert und aktuell, weitere zum Installieren |
-| **Suche** | Beim Start und dann jede Stunde bis einmal am Tag, fragt GitHub sparsam (unveränderte Antworten zählen nicht) |
+| **Suche** | Beim Start und dann jede Stunde bis einmal am Tag, fragt GitHub sparsam: erst die Release-Liste, die nicht gegen das GitHub-Limit zählt, die API nur nach einer Änderung |
 | **Installieren** | Auf Klick, für alle auf einmal oder automatisch; eine laufende App wird erst nach dem Schließen aktualisiert, **Jetzt** schließt sie und startet sie danach wieder |
 | **Je App** | Wie eingestellt, automatisch, nur Hinweis oder ignorieren; eine Version lässt sich überspringen |
 | **Neuerungen** | „Was ist neu“ aus dem Changelog der App, direkt in der Liste |

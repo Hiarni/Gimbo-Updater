@@ -256,7 +256,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 if (!i.IsBusy) i.Settle(i.State == ItemState.Waiting);
             }
-            // weitere Downloads nur, wenn sie gezeigt werden; unveränderte Antworten (ETag) zählen nicht gegen das Limit
+            // weitere Downloads nur, wenn sie gezeigt werden; unveränderte Releases kosten dank Atom-Liste keine API-Abfrage (ReleaseClient)
             if (limit is null && offline < targets.Count && Settings.ShowAvailable)
                 foreach (var e in ExtraItems)
                 {

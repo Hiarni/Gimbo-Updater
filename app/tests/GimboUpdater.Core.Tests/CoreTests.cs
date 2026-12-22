@@ -173,6 +173,61 @@ public class ReleaseTests
         Assert.False(ReleaseClient.ParseExtra(json, extra)!.Asset.Signed); // fremder Schlüssel
     }
 
+    /// <summary>Antwortet wie github.com: Atom-Liste und API mit ETag, zählt die API-Abfragen.</summary>
+    private sealed class FakeGitHub : HttpMessageHandler
+    {
+        public string Feed = "W/\"f1\"";
+        public bool FeedDown;
+        public int Api;
+        public string Json = "";
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var sent = request.Headers.TryGetValues("If-None-Match", out var v) ? v.First() : null;
+            HttpResponseMessage r;
+            if (request.RequestUri!.Host == "github.com")
+            {
+                if (FeedDown) throw new HttpRequestException("weg");
+                r = new HttpResponseMessage(sent == Feed ? System.Net.HttpStatusCode.NotModified : System.Net.HttpStatusCode.OK) { Content = new StringContent("<feed/>") };
+                r.Headers.ETag = System.Net.Http.Headers.EntityTagHeaderValue.Parse(Feed);
+                return Task.FromResult(r);
+            }
+            Api++;
+            r = new HttpResponseMessage(sent == "\"a1\"" ? System.Net.HttpStatusCode.NotModified : System.Net.HttpStatusCode.OK) { Content = new StringContent(Json) };
+            r.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue("\"a1\"");
+            return Task.FromResult(r);
+        }
+    }
+
+    [Fact]
+    public async Task ApiOnlyWhenTheReleaseFeedChanged()
+    {
+        var gh = new FakeGitHub { Json = Json("v3.3.0", "Gimbo-Wall-Setup-v3.3.0.exe", "") };
+        using var http = new HttpClient(gh);
+        var client = new ReleaseClient(http);
+        var wall = Catalog.Find("Gimbo-Wall")!;
+        Assert.Equal("3.3.0", (await client.LatestAsync(wall))!.VersionText);
+        Assert.Equal(1, gh.Api);
+        await client.LatestAsync(wall); // nichts geändert: keine API-Abfrage
+        await client.LatestAsync(wall);
+        Assert.Equal(1, gh.Api);
+        gh.Feed = "W/\"f2\""; // ein Release hat sich geändert
+        Assert.Equal("3.3.0", (await client.LatestAsync(wall))!.VersionText);
+        Assert.Equal(2, gh.Api);
+        await client.LatestAsync(wall);
+        Assert.Equal(2, gh.Api);
+        gh.FeedDown = true; // Atom-Liste nicht erreichbar: die API entscheidet wie früher
+        await client.LatestAsync(wall);
+        Assert.Equal(3, gh.Api);
+
+        // nach einem Neustart aus der gespeicherten Liste: wieder ohne API
+        gh.FeedDown = false;
+        var again = new ReleaseClient(http, new(client.Cache, StringComparer.OrdinalIgnoreCase));
+        await again.LatestAsync(wall);
+        await again.LatestAsync(wall);
+        Assert.Equal(4, gh.Api); // einmal, weil die Atom-Liste eben ausgefallen war, danach nicht mehr
+    }
+
     [Fact]
     public void DraftIsIgnored()
     {
@@ -722,6 +777,39 @@ public class LiveTests
         Assert.NotNull(r);
         Assert.True(r!.Signed, $"{repo} {r.VersionText}: {r.AssetName} nicht signiert erkannt");
         Assert.NotNull(r.Portable);
+    }
+
+    /// <summary>Zählt die Abfragen an api.github.com und reicht alles ans echte Netz weiter.</summary>
+    private sealed class CountApi() : DelegatingHandler(new HttpClientHandler())
+    {
+        public int Api;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.RequestUri!.Host == "api.github.com") Api++;
+            return base.SendAsync(request, ct);
+        }
+    }
+
+    [SkippableFact]
+    public async Task UnchangedReleaseCostsNoApiRequest()
+    {
+        var count = new CountApi();
+        using var http = new HttpClient(count);
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("GimboUpdater/test");
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        var client = new ReleaseClient(http);
+        try
+        {
+            await client.LatestAsync(Catalog.Find("Gimbo-Covery")!);
+            Assert.Equal(1, count.Api);
+            Assert.NotNull(await client.LatestAsync(Catalog.Find("Gimbo-Covery")!));
+        }
+        catch (ReleaseException ex)
+        {
+            Skip.If(true, "GitHub nicht erreichbar: " + ex.Kind);
+        }
+        Assert.Equal(1, count.Api); // die Atom-Liste war unverändert
     }
 
     [SkippableTheory]
