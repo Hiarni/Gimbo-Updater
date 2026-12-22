@@ -236,45 +236,60 @@ public sealed partial class MainViewModel : ObservableObject
             var targets = Items.Where(i => i.IsInstalled || Settings.ShowAvailable).ToList();
             string? limit = null;
             int offline = 0;
-            foreach (var i in targets)
+            // einige zugleich statt nacheinander: sonst steht ein Update erst nach vielen Sekunden oben
+            using var gate = new SemaphoreSlim(6);
+            await Task.WhenAll(targets.Select(LoadApp));
+            // weitere Downloads nur, wenn sie gezeigt werden; unveränderte Releases kosten dank Atom-Liste keine API-Abfrage (ReleaseClient)
+            if (limit is null && offline < targets.Count && Settings.ShowAvailable) await Task.WhenAll(ExtraItems.Select(LoadExtra));
+
+            async Task LoadApp(AppItem i)
             {
+                await gate.WaitAsync();
                 try
                 {
+                    if (limit is not null) return;
                     i.Release = await _client.LatestAsync(i.Info);
                     i.Error = null;
                 }
                 catch (ReleaseException ex) when (ex.Kind == ReleaseError.RateLimit)
                 {
-                    _limitUntil = ex.RetryAt; // vorher nicht jede Minute neu fragen
-                    limit = ex.RetryAt is { } at ? L.T($"GitHub-Limit, wieder ab {at.ToLocalTime():HH:mm}", $"GitHub limit, again from {at.ToLocalTime():HH:mm}") : L.T("GitHub-Limit erreicht", "GitHub limit reached");
-                    break;
+                    limit = LimitReached(ex);
+                    return;
                 }
                 catch (ReleaseException ex)
                 {
                     if (ex.Kind == ReleaseError.Offline) offline++;
                     i.Error = ex.Kind == ReleaseError.NotFound ? L.T("noch kein Release", "no release yet") : L.T("nicht erreichbar", "not reachable");
                 }
-                if (!i.IsBusy) i.Settle(i.State == ItemState.Waiting);
-            }
-            // weitere Downloads nur, wenn sie gezeigt werden; unveränderte Releases kosten dank Atom-Liste keine API-Abfrage (ReleaseClient)
-            if (limit is null && offline < targets.Count && Settings.ShowAvailable)
-                foreach (var e in ExtraItems)
+                finally
                 {
-                    try
-                    {
-                        e.Release = await _client.LatestAsync(e.Info);
-                    }
-                    catch (ReleaseException ex) when (ex.Kind == ReleaseError.RateLimit)
-                    {
-                        _limitUntil = ex.RetryAt;
-                        limit = ex.RetryAt is { } at ? L.T($"GitHub-Limit, wieder ab {at.ToLocalTime():HH:mm}", $"GitHub limit, again from {at.ToLocalTime():HH:mm}") : L.T("GitHub-Limit erreicht", "GitHub limit reached");
-                        break;
-                    }
-                    catch (ReleaseException)
-                    {
-                        // fehlt einer, bleibt seine Zeile ohne Version; die Windows-Apps zählen mehr
-                    }
+                    gate.Release();
                 }
+                if (!i.IsBusy) i.Settle(i.State == ItemState.Waiting);
+                if (i.HasUpdate != Updates.Contains(i)) Regroup(); // gleich nach oben, nicht erst am Ende der Suche
+            }
+
+            async Task LoadExtra(ExtraItem e)
+            {
+                await gate.WaitAsync();
+                try
+                {
+                    if (limit is null) e.Release = await _client.LatestAsync(e.Info);
+                }
+                catch (ReleaseException ex) when (ex.Kind == ReleaseError.RateLimit)
+                {
+                    limit = LimitReached(ex);
+                }
+                catch (ReleaseException)
+                {
+                    // fehlt einer, bleibt seine Zeile ohne Version; die Windows-Apps zählen mehr
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            }
+
             CheckError = limit ?? (offline > 0 && offline == targets.Count ? L.T("keine Verbindung zu GitHub", "no connection to GitHub") : null);
             // offline oder im Limit: der Zeitgeber versucht es in einer Minute wieder, gespeichert wird erst bei Erfolg
             if (CheckError is null)
@@ -292,6 +307,13 @@ public sealed partial class MainViewModel : ObservableObject
         }
         AnnounceNew();
         if (Settings.Mode == UpdateMode.Auto || Items.Any(i => Settings.Effective(i.Repo) == UpdateMode.Auto)) await AutoInstallAsync();
+    }
+
+    /// <summary>GitHub-Limit merken (vorher nicht jede Minute neu fragen) und als Text melden.</summary>
+    private string LimitReached(ReleaseException ex)
+    {
+        _limitUntil = ex.RetryAt;
+        return ex.RetryAt is { } at ? L.T($"GitHub-Limit, wieder ab {at.ToLocalTime():HH:mm}", $"GitHub limit, again from {at.ToLocalTime():HH:mm}") : L.T("GitHub-Limit erreicht", "GitHub limit reached");
     }
 
     /// <summary>Jede neue Version nur einmal melden.</summary>
