@@ -30,12 +30,12 @@ public partial class AppsPage : UserControl
         if (e.PropertyName == nameof(MainViewModel.ShowAvailable)) Arrange();
     }
 
-    /// <summary>Breit: Windows-Apps links, weitere Downloads rechts (Spalte bis 1480). Schmal oder ohne rechte Spalte: untereinander, bis 1000.</summary>
+    /// <summary>Breit: Windows-Apps links, weitere Downloads rechts (bis PageWide). Schmal oder ohne rechte Spalte: untereinander, bis PageNarrow.</summary>
     private void Arrange()
     {
         var right = DataContext is MainViewModel { ShowAvailable: true };
         var wide = right && ActualWidth >= TwoColumns;
-        Body.MaxWidth = wide ? 1480 : 1000;
+        Body.MaxWidth = (double)FindResource(wide ? "PageWide" : "PageNarrow");
         GapCol.Width = new GridLength(wide ? 28 : 0);
         RightCol.Width = wide ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
         Grid.SetColumn(Right, wide ? 2 : 0);

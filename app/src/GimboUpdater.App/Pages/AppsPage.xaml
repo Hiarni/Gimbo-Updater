@@ -151,7 +151,7 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" b:Wheel.ScrollPage="True">
-        <StackPanel x:Name="Body" MaxWidth="1000" Margin="28,14,28,24">
+        <StackPanel x:Name="Body" MaxWidth="{StaticResource PageNarrow}" Margin="28,14,28,24">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,8,0,0">
                     <Button Command="{Binding CheckCommand}" Padding="12,5" IsEnabled="{Binding IsChecking, Converter={StaticResource Not}}"
