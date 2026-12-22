@@ -21,7 +21,14 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 
 </div>
 
-**Nötig? Nein. Praktisch? Ja.** Jede Gimbo-App hat ihre eigene Update-Funktion und bleibt auch ohne Gimbo Updater aktuell. Wer aber mehrere Gimbo-Apps nutzt, sieht hier alle auf einen Blick, aktualisiert sie gemeinsam und auf Wunsch automatisch, auch Apps, die gerade nicht laufen. Dazu gibt es portable Versionen und Downloads für Android und Fire TV.
+> [!TIP]
+> **Nötig? Nein. Praktisch? Ja.**
+>
+> Jede Gimbo-App hat ihre eigene Update-Funktion und bleibt auch ohne Gimbo Updater aktuell. Gimbo Updater ist die Bequemlichkeit obendrauf:
+>
+> - **Alles auf einen Blick:** jede Gimbo-App mit Version und Update in einer Liste
+> - **Gemeinsam aktualisieren:** auf Klick oder automatisch, auch Apps, die gerade nicht laufen
+> - **Mehr zum Laden:** portable Versionen und Downloads für Android und Fire TV
 
 ![Gimbo Updater mit drei Updates und den installierten Gimbo-Apps](docs/screenshots/apps.png)
 
