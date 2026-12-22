@@ -20,7 +20,13 @@ public sealed record Release(
     DateTimeOffset? Published)
 {
     public string VersionText => Versions.Text(Version);
+
+    /// <summary>Portable ZIP desselben Releases, falls vorhanden.</summary>
+    public ReleaseAsset? Portable { get; init; }
 }
+
+/// <summary>Eine Datei eines Releases. <paramref name="Sha256"/> ist GitHubs Prüfsumme der Datei; <paramref name="Signed"/>: mit dem Gimbo-Schlüssel signiert.</summary>
+public sealed record ReleaseAsset(string Name, Uri Url, long Size, string? Sha256, bool Signed);
 
 /// <summary>Neuestes Release eines Repos über die GitHub-API, mit ETag (eine unveränderte Antwort zählt nicht gegen das Limit).</summary>
 public sealed class ReleaseClient
@@ -49,12 +55,20 @@ public sealed class ReleaseClient
 
     /// <returns>null, wenn das Repo kein passendes Release hat.</returns>
     /// <exception cref="ReleaseException">Netz, Limit oder Repo nicht öffentlich.</exception>
-    public async Task<Release?> LatestAsync(AppInfo app, CancellationToken ct = default)
+    public async Task<Release?> LatestAsync(AppInfo app, CancellationToken ct = default) =>
+        Parse(await LatestJsonAsync(app.Owner, app.Repo, ct).ConfigureAwait(false), app);
+
+    /// <summary>Neueste Datei eines weiteren Downloads (Android-App, Erweiterung).</summary>
+    /// <exception cref="ReleaseException">Netz, Limit oder Repo nicht öffentlich.</exception>
+    public async Task<ExtraRelease?> LatestAsync(ExtraInfo extra, CancellationToken ct = default) =>
+        ParseExtra(await LatestJsonAsync(extra.Owner, extra.Repo, ct).ConfigureAwait(false), extra);
+
+    private async Task<string> LatestJsonAsync(string owner, string repo, CancellationToken ct)
     {
-        var url = $"https://api.github.com/repos/{app.Owner}/{app.Repo}/releases/latest";
+        var url = $"https://api.github.com/repos/{owner}/{repo}/releases/latest";
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
         lock (_cache)
-            if (_cache.TryGetValue(app.Repo, out var c)) req.Headers.TryAddWithoutValidation("If-None-Match", c.ETag);
+            if (_cache.TryGetValue(repo, out var c)) req.Headers.TryAddWithoutValidation("If-None-Match", c.ETag);
         HttpResponseMessage resp;
         try
         {
@@ -73,7 +87,7 @@ public sealed class ReleaseClient
             string json;
             if (resp.StatusCode == HttpStatusCode.NotModified)
             {
-                lock (_cache) json = _cache[app.Repo].Json;
+                lock (_cache) json = _cache[repo].Json;
             }
             else if (resp.StatusCode == HttpStatusCode.NotFound)
             {
@@ -92,9 +106,9 @@ public sealed class ReleaseClient
                 if (!resp.IsSuccessStatusCode) throw new ReleaseException(ReleaseError.Offline, ((int)resp.StatusCode).ToString());
                 json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (resp.Headers.ETag?.ToString() is { Length: > 0 } etag)
-                    lock (_cache) _cache[app.Repo] = (etag, json);
+                    lock (_cache) _cache[repo] = (etag, json);
             }
-            return Parse(json, app);
+            return json;
         }
     }
 
@@ -109,7 +123,28 @@ public sealed class ReleaseClient
         var notes = Str(root, "body");
         Uri.TryCreate(Str(root, "html_url"), UriKind.Absolute, out var page);
         DateTimeOffset? published = DateTimeOffset.TryParse(Str(root, "published_at"), out var p) ? p : null;
-        var rx = new Regex(app.SetupPattern, RegexOptions.IgnoreCase);
+        if (FindAsset(assets, app.SetupPattern, version, notes, publicKey) is not { } setup) return null;
+        var portable = app.PortablePattern.Length > 0 ? FindAsset(assets, app.PortablePattern, version, notes, publicKey) : null;
+        return new Release(version, tag, setup.Name, setup.Url, setup.Size, setup.Sha256, setup.Signed, Changelog.News(notes, L.German),
+            page ?? new Uri($"https://github.com/{app.Owner}/{app.Repo}/releases"), published) { Portable = portable };
+    }
+
+    public static ExtraRelease? ParseExtra(string json, ExtraInfo extra, string publicKey = Signature.ReleasePublicKey)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (Bool(root, "draft") || Bool(root, "prerelease") || !root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return null;
+        // manche Releases tragen keine Versionsnummer im Tag (FACommands): dann ohne Version zeigen
+        var version = Versions.Parse(Str(root, "tag_name") ?? "");
+        if (FindAsset(assets, extra.AssetPattern, version, Str(root, "body"), publicKey) is not { } asset) return null;
+        Uri.TryCreate(Str(root, "html_url"), UriKind.Absolute, out var page);
+        return new ExtraRelease(version is null ? null : Versions.Text(version), asset, page ?? extra.RepoUrl);
+    }
+
+    /// <summary>Erste Datei, deren Name zum Muster passt und die über https kommt.</summary>
+    private static ReleaseAsset? FindAsset(JsonElement assets, string pattern, Version? version, string? notes, string publicKey)
+    {
+        var rx = new Regex(pattern, RegexOptions.IgnoreCase);
         foreach (var a in assets.EnumerateArray())
         {
             var name = Str(a, "name") ?? "";
@@ -119,9 +154,8 @@ public sealed class ReleaseClient
             var sha = digest is not null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest[7..].ToLowerInvariant() : null;
             long size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
             // Die Signatur zählt nur für ein Paket, dessen Name genau diese Version trägt (ein altes signiertes Paket gilt nicht als neues).
-            bool signed = sha is not null && Versions.NameHasVersion(name, version) && Signature.IsSigned(notes, name, sha, publicKey);
-            return new Release(version, tag, name, uri, size, sha, signed, Changelog.News(notes, L.German),
-                page ?? new Uri($"https://github.com/{app.Owner}/{app.Repo}/releases"), published);
+            bool signed = sha is not null && version is not null && Versions.NameHasVersion(name, version) && Signature.IsSigned(notes, name, sha, publicKey);
+            return new ReleaseAsset(name, uri, size, sha, signed);
         }
         return null;
     }

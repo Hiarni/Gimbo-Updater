@@ -8,7 +8,7 @@ namespace GimboUpdater.App;
 /// <summary>Fenster mit Seitenleiste; Schließen legt es in den Infobereich, „Beenden“ beendet ganz.</summary>
 public partial class MainWindow : Window
 {
-    private const double DefaultWidth = 1080, DefaultHeight = 760;
+    private const double DefaultWidth = 1280, DefaultHeight = 760;
 
     public MainWindow()
     {

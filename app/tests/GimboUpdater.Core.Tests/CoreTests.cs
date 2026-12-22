@@ -97,6 +97,8 @@ public class ReleaseTests
         Assert.Equal(Sha, r.Sha256);
         Assert.True(r.Signed);
         Assert.Single(r.News);
+        Assert.Equal("Gimbo-Wall-v3.3.0-Portable-win-x64.zip", r.Portable?.Name);
+        Assert.False(r.Portable!.Signed); // nur das Setup trägt hier eine Signatur
         Installer.CheckTrust(wall, r);
     }
 
@@ -121,6 +123,35 @@ public class ReleaseTests
         var r = ReleaseClient.Parse(Json("v3.3.0", "Gimbo-Wall-Setup-v3.3.0.exe", notes, url: "https://github.com/Fremd/Gimbo-Wall/releases/download/v3.3.0/Gimbo-Wall-Setup-v3.3.0.exe"), wall, pub)!;
         Assert.True(r.Signed);
         Assert.Throws<InvalidOperationException>(() => Installer.CheckTrust(wall, r));
+    }
+
+    [Fact]
+    public void ExtraWithAndWithoutVersion()
+    {
+        var home = Extras.All.First(e => e.Repo == "Gimbo-Home");
+        var json = JsonSerializer.Serialize(new
+        {
+            tag_name = "v1.6.3", draft = false, prerelease = false, body = "", html_url = "https://github.com/Hiarni/Gimbo-Home/releases/tag/v1.6.3",
+            assets = new object[]
+            {
+                new { name = "Gimbo-Home.apk", browser_download_url = "https://github.com/Hiarni/Gimbo-Home/releases/download/v1.6.3/Gimbo-Home.apk", size = 5, digest = "sha256:" + Sha },
+                new { name = "Gimbo-Home-v1.6.3.apk", browser_download_url = "https://github.com/Hiarni/Gimbo-Home/releases/download/v1.6.3/Gimbo-Home-v1.6.3.apk", size = 9, digest = "sha256:" + Sha },
+            },
+        });
+        var r = ReleaseClient.ParseExtra(json, home)!;
+        Assert.Equal("1.6.3", r.VersionText);
+        Assert.Equal("Gimbo-Home-v1.6.3.apk", r.Asset.Name);
+        Assert.Equal(Sha, r.Asset.Sha256);
+
+        var fa = Extras.All.First(e => e.Repo == "FACommands");
+        json = JsonSerializer.Serialize(new
+        {
+            tag_name = "FACommands", draft = false, prerelease = false, body = "", html_url = "https://github.com/Hiarni/FACommands/releases/tag/FACommands",
+            assets = new object[] { new { name = "FACommands.dll", browser_download_url = "https://github.com/Hiarni/FACommands/releases/download/FACommands/FACommands.dll", size = 7, digest = "sha256:" + Sha } },
+        });
+        r = ReleaseClient.ParseExtra(json, fa)!;
+        Assert.Null(r.VersionText);
+        Assert.False(r.Asset.Signed);
     }
 
     [Fact]
@@ -153,6 +184,51 @@ public class CatalogTests
         var app = Catalog.Find(repo)!;
         Assert.Matches(app.SetupPattern, asset);
         Assert.DoesNotMatch(app.SetupPattern, asset.Replace(".exe", ".zip"));
+    }
+
+    [Theory]
+    [InlineData("Gimbo-Backup", "Gimbo-Backup-v2.8.0.zip")]
+    [InlineData("Gimbo-Defragger", "Gimbo-Defragger-v3.0.6.zip")]
+    [InlineData("Gimbo-Wall", "Gimbo-Wall-v3.2.1-Portable-win-x64.zip")]
+    [InlineData("Gimbo-Viewer", "Gimbo-Viewer-v1.1.0-Portable-win-x64.zip")]
+    [InlineData("Gimbo-Locker", "Gimbo-Locker-v1.2.2-Portable-win-x64.zip")]
+    [InlineData("Gimbo-Stats", "GimboStats-3.5.5-x64.zip")]
+    [InlineData("GUI-for-IPBan", "GUI-for-IPBan-v1.1.3.zip")]
+    [InlineData("Materialmanager", "Materialmanager-v0.3.1-Portable-win-x64.zip")]
+    [InlineData("Gimbo-Updater", "Gimbo-Updater-v1.1.0.zip")]
+    public void PortablePatternMatchesRealAssetName(string repo, string asset)
+    {
+        var app = Catalog.Find(repo)!;
+        Assert.Matches(app.PortablePattern, asset);
+        Assert.DoesNotMatch(app.PortablePattern, "Update-" + asset);
+        Assert.DoesNotMatch(app.PortablePattern, app.Repo + "-Setup-v1.0.0.exe");
+    }
+
+    [Theory]
+    [InlineData("Gimbo-Calendar", "Gimbo-Calendar-2.34.0.apk")]
+    [InlineData("Gimbo-Gallery", "Gimbo-Gallery-2.33.1.apk")]
+    [InlineData("Gimbo-Air", "Gimbo-Air-v1.4.0.apk")]
+    [InlineData("Gimbo-Home", "Gimbo-Home-v1.6.3.apk")]
+    [InlineData("Gimbo-Auth", "Gimbo-Auth-v0.1.8.apk")]
+    [InlineData("WiFi-Disabler", "WiFi-Disabler-v1.2.0.apk")]
+    [InlineData("Gimbo-Launcher", "Gimbo-Launcher-v2.1.10.apk")]
+    [InlineData("Ephyro", "Ephyro-v0.7.0.apk")]
+    [InlineData("Rainmeter-Sonder", "Sonder-v26.12.17.rmskin")]
+    [InlineData("GMod-Server-Sounds", "serversounds-1.2.0.zip")]
+    [InlineData("FACommands", "FACommands.dll")]
+    public void ExtraPatternMatchesRealAssetName(string repo, string asset)
+    {
+        var e = Extras.All.Single(x => x.Repo == repo);
+        Assert.Matches(e.AssetPattern, asset);
+        Assert.DoesNotMatch(e.AssetPattern, "x" + asset);
+    }
+
+    [Fact]
+    public void EveryRepoOnce()
+    {
+        Assert.Equal(Extras.All.Count, Extras.All.Select(e => e.Repo).Distinct().Count());
+        // Gimbo Air ist am PC eine App des Updaters und am Handy ein Download, sonst überschneiden sich die Listen nicht
+        Assert.Equal(["Gimbo-Air"], Extras.All.Select(e => e.Repo).Intersect(Catalog.All.Select(a => a.Repo)));
     }
 
     [Fact]
@@ -462,6 +538,36 @@ public class InstallerTests
     }
 
     [Fact]
+    public async Task SaveChecksHashAndKeepsOtherFiles()
+    {
+        var good = "portable"u8.ToArray();
+        var sha = Convert.ToHexString(SHA256.HashData(good)).ToLowerInvariant();
+        var asset = new ReleaseAsset("Gimbo-Wall-v3.3.0.zip", new Uri("https://github.com/Hiarni/Gimbo-Wall/releases/download/v3.3.0/Gimbo-Wall-v3.3.0.zip"), good.Length, sha, true);
+        var folder = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using (var bad = new HttpClient(new Serve("anders"u8.ToArray())))
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => FileSaver.SaveAsync(bad, "Hiarni", "Gimbo-Wall", asset, folder));
+                Assert.Empty(Directory.GetFiles(folder)); // kein Rest
+            }
+            using var http = new HttpClient(new Serve(good));
+            var first = await FileSaver.SaveAsync(http, "Hiarni", "Gimbo-Wall", asset, folder);
+            Assert.Equal(good, File.ReadAllBytes(first));
+            Assert.Equal(first, await FileSaver.SaveAsync(http, "Hiarni", "Gimbo-Wall", asset, folder)); // gleiche Datei: nicht doppelt
+            File.WriteAllText(first, "eigene Datei des Benutzers");
+            var second = await FileSaver.SaveAsync(http, "Hiarni", "Gimbo-Wall", asset, folder);
+            Assert.Equal(Path.Combine(folder, "Gimbo-Wall-v3.3.0 (2).zip"), second);
+            Assert.Equal("eigene Datei des Benutzers", File.ReadAllText(first));
+            Assert.Throws<InvalidOperationException>(() => FileSaver.CheckSource("Hiarni", "Gimbo-Air", asset.Url));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public async Task VerifiedSetupStaysLockedUntilItStarts()
     {
         // ein echtes Programm als „Setup“ im eigenen, beschreibbaren Ordner (wie der Download-Ordner des Benutzers)
@@ -596,5 +702,37 @@ public class LiveTests
         }
         Assert.NotNull(r);
         Assert.True(r!.Signed, $"{repo} {r.VersionText}: {r.AssetName} nicht signiert erkannt");
+        Assert.NotNull(r.Portable);
+    }
+
+    [SkippableTheory]
+    [InlineData("Gimbo-Home")]
+    [InlineData("FACommands")]
+    public async Task RealExtraIsFound(string repo)
+    {
+        using var http = ReleaseClient.CreateHttp("test");
+        ExtraRelease? r;
+        try
+        {
+            r = await new ReleaseClient(http).LatestAsync(Extras.All.Single(e => e.Repo == repo));
+        }
+        catch (ReleaseException ex)
+        {
+            Skip.If(true, "GitHub nicht erreichbar: " + ex.Kind);
+            return;
+        }
+        Assert.NotNull(r);
+        Assert.NotNull(r!.Asset.Sha256);
+        if (r.Asset.Size > 2_000_000) return; // nur die kleine Datei wirklich laden
+        var folder = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var file = await FileSaver.SaveAsync(http, "Hiarni", repo, r.Asset, folder); // prüft die Prüfsumme von GitHub
+            Assert.Equal(r.Asset.Size, new FileInfo(file).Length);
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
     }
 }

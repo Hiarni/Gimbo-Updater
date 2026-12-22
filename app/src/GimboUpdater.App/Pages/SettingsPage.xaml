@@ -69,8 +69,8 @@
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE71D;" />
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding ShowAvailable}" />
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Text="{l:T 'Weitere Gimbo-Apps zeigen', 'Show more Gimbo apps'}" Style="{StaticResource Title}" />
-                                <TextBlock Text="{l:T 'nicht installierte Apps zum Installieren', 'apps you do not have yet, ready to install'}" Style="{StaticResource Sub}" />
+                                <TextBlock Text="{l:T 'Weitere Apps und Downloads zeigen', 'Show more apps and downloads'}" Style="{StaticResource Title}" />
+                                <TextBlock Text="{l:T 'nicht installierte Apps und Downloads für andere Geräte', 'apps you do not have yet and downloads for other devices'}" Style="{StaticResource Sub}" />
                             </StackPanel>
                         </DockPanel>
                     </Border>

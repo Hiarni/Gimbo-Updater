@@ -13,6 +13,34 @@ public partial class AppsPage : UserControl
     {
         InitializeComponent();
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(L.Culture.IetfLanguageTag);
+        SizeChanged += (_, _) => Arrange();
+        DataContextChanged += (_, e) =>
+        {
+            if (e.OldValue is MainViewModel old) old.PropertyChanged -= OnVm;
+            if (e.NewValue is MainViewModel vm) vm.PropertyChanged += OnVm;
+            Arrange();
+        };
+    }
+
+    /// <summary>Ab dieser Breite der Seite stehen beide Spalten nebeneinander.</summary>
+    private const double TwoColumns = 1080;
+
+    private void OnVm(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.ShowAvailable)) Arrange();
+    }
+
+    /// <summary>Breit: Windows-Apps links, weitere Downloads rechts (Spalte bis 1480). Schmal oder ohne rechte Spalte: untereinander, bis 1000.</summary>
+    private void Arrange()
+    {
+        var right = DataContext is MainViewModel { ShowAvailable: true };
+        var wide = right && ActualWidth >= TwoColumns;
+        Body.MaxWidth = wide ? 1480 : 1000;
+        GapCol.Width = new GridLength(wide ? 28 : 0);
+        RightCol.Width = wide ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
+        Grid.SetColumn(Right, wide ? 2 : 0);
+        Grid.SetRow(Right, wide ? 0 : 1);
+        Right.Margin = new Thickness(0, wide ? 0 : 10, 0, 0);
     }
 
     private void OnMore(object sender, RoutedEventArgs e)

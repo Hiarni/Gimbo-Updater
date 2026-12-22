@@ -40,7 +40,9 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 | **Installing** | On click, all at once or automatically; a running app is only updated once it is closed, **Now** closes it and starts it again afterwards |
 | **Per app** | As set, automatic, notify only or ignore; a version can be skipped |
 | **What's new** | Taken from the app's changelog, right in the list |
-| **New apps** | Gimbo apps you do not have yet, with a description; **Install** opens their setup |
+| **New apps** | Windows apps you do not have yet, with a description; **Install** opens their setup |
+| **Portable** | The ZIP button next to each app saves its portable version to “Downloads”, checked against its checksum |
+| **More from Hiarni** | A second column with apps for Android, Fire TV and Android TV and with add-ons, to download to “Downloads” |
 | **Notification area** | Click shows a card with updates and history, right-click a menu, double-click the window |
 | **Notification** | Briefly bottom right for new versions, once per version |
 
@@ -55,6 +57,9 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 Gimbo Backup, Gimbo Converter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI for IPBan, Materialmanager and Gimbo Updater itself.
 They are found through their setup's entry in Windows. Gimbo Updater does not see an app that was only unpacked from a portable ZIP.
 
+**To download** (column “More from Hiarni”): Gimbo Calendar, Gimbo Gallery, Gimbo Air, Gimbo Home, Gimbo Auth and WiFi-Disabler for Android, Gimbo Launcher and Ephyro for Fire TV and Android TV, Sonder for Rainmeter, GMod Server Sounds and FACommands.
+These files are only saved, never opened or installed. Anything without a Gimbo signature is marked “not signed” in its tooltip.
+
 ## Apps under “Program Files”
 
 Six Gimbo apps live under “Program Files” and need administrator rights to update (Wall, Backup, Defragger, Covery, Locker, GUI for IPBan).
@@ -67,7 +72,7 @@ If the PC only reaches the internet through a proxy that is set in the user acco
 ## What you can rely on
 
 - **Signed updates only:** an update is installed only if the Gimbo signature matches the file, the version and the checksum. Otherwise nothing changes.
-- **GitHub only:** files come exclusively from the releases of the Gimbo repos (`github.com/Hiarni/...`), over HTTPS.
+- **GitHub only:** files come exclusively from the releases of the Gimbo repos (`github.com/Hiarni/...`), over HTTPS. Every downloaded file is checked against the checksum GitHub lists for it.
 - **No interruptions:** automatic updates only install while the app is not running.
 - **Tightly limited admin rights:** the task accepts no paths, addresses or commands, only app names from the built-in list. It runs as SYSTEM rather than in the user account, so no program in the account can use environment variables to run its own code with administrator rights. Signed-in users may start it, only administrators may change it.
 - **Servers:** Gimbo Updater only talks to GitHub (`api.github.com` for checking, `github.com` for downloads). No account, no telemetry.

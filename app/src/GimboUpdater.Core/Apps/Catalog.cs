@@ -29,6 +29,9 @@ public sealed record AppInfo(
     public Uri ReleasesUrl => new($"https://github.com/{Owner}/{Repo}/releases/latest");
     public Uri IconUrl => new($"https://raw.githubusercontent.com/{Owner}/{Repo}/main/docs/icon.png");
     public bool IsSelf => Repo == Catalog.SelfRepo;
+
+    /// <summary>Regex für die portable ZIP unter den Release-Dateien (leer: keine).</summary>
+    public string PortablePattern { get; init; } = "";
 }
 
 public static class Catalog
@@ -40,8 +43,11 @@ public static class Catalog
 
     private static string Setup(string repo) => $@"^{repo}-Setup-v\d+\.\d+\.\d+\.exe$";
 
+    /// <summary>Portable ZIP: „&lt;Repo&gt;-v1.2.3.zip“ oder „…-Portable-win-x64.zip“, nie die „Update-…“-Pakete.</summary>
+    private static string Portable(string repo) => $@"^{repo}-v\d+\.\d+\.\d+(-Portable-win-x64)?\.zip$";
+
     private static AppInfo Inno(string repo, string de, string en, string appId, string[] exe, bool perMachine, string descDe, string descEn, string color, string extra = "") =>
-        new(repo, de, en, $"{{{appId}}}_is1", exe, Setup(repo), (InnoSilent + " " + extra).Trim(), perMachine, descDe, descEn, color);
+        new(repo, de, en, $"{{{appId}}}_is1", exe, Setup(repo), (InnoSilent + " " + extra).Trim(), perMachine, descDe, descEn, color) { PortablePattern = Portable(repo) };
 
     /// <summary>Alle Windows-Apps der Familie. Neue Apps hier eintragen (AppId aus der .iss, nie ändern).</summary>
     public static readonly IReadOnlyList<AppInfo> All =
@@ -67,7 +73,8 @@ public static class Catalog
         Inno("Gimbo-Locker", "Gimbo Locker", "Gimbo Locker", "B5CD794F-32BE-450D-A795-47A73BE1A9D8", ["GimboLocker.exe"], true,
             "Sperrt BitLocker-Laufwerke mit einem Klick.", "Locks BitLocker drives with one click.", "#96A6BD"),
         new("Gimbo-Stats", "Gimbo Stats", "Gimbo Stats", "GimboStats", ["GimboStats.exe"], @"^GimboStats-Setup-\d+\.\d+\.\d+-x64\.exe$", "/verysilent", false,
-            "CPU, GPU, Speicher, Netz und Temperaturen in der Taskleiste.", "CPU, GPU, memory, network and temperatures in your taskbar.", "#3CBE64"),
+            "CPU, GPU, Speicher, Netz und Temperaturen in der Taskleiste.", "CPU, GPU, memory, network and temperatures in your taskbar.", "#3CBE64")
+            { PortablePattern = @"^GimboStats-\d+\.\d+\.\d+-x64\.zip$" },
         Inno("GUI-for-IPBan", "GUI für IPBan", "GUI for IPBan", "5AE82F8B-DAE6-41E4-90FA-8D6E76E370C4", ["GuiForIPBan.exe"], true,
             "Oberfläche für IPBan: sehen, was gesperrt ist, und alles einstellen.", "A front end for IPBan: see what is blocked and set everything up.", "#5B6CFF"),
         Inno("Materialmanager", "Materialmanager", "Materialmanager", "ABC32CDF-0B4E-4544-AD56-6405CECEA11C", ["Materialmanager.exe"], false,

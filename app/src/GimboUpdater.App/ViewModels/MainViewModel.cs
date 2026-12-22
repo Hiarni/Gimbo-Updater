@@ -31,7 +31,12 @@ public sealed partial class MainViewModel : ObservableObject
         _demo = demo;
         _http = ReleaseClient.CreateHttp(App.VersionText);
         _client = new ReleaseClient(_http, demo ? null : store.LoadCache());
-        Items = Catalog.All.Select(a => new AppItem(this, a)).ToList();
+        Items = Catalog.All.Select(a => new AppItem(this, a, _http)).ToList();
+        var extras = Extras.All.Select(e => new ExtraItem(_http, e)).ToList();
+        ExtrasAndroid = extras.Where(e => e.Info.Group == ExtraGroup.Android).ToList();
+        ExtrasTv = extras.Where(e => e.Info.Group == ExtraGroup.Tv).ToList();
+        ExtrasMore = extras.Where(e => e.Info.Group == ExtraGroup.Extension).ToList();
+        ExtraItems = extras;
         foreach (var i in Items) i.PropertyChanged += OnItemChanged;
         Self = Items.First(i => i.Info.IsSelf);
         if (!demo)
@@ -66,6 +71,12 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<AppItem> Updates { get; } = [];
     public ObservableCollection<AppItem> Current { get; } = [];
     public ObservableCollection<AppItem> Available { get; } = [];
+
+    /// <summary>Rechte Spalte: alles andere zum Herunterladen, nach Gerät.</summary>
+    public IReadOnlyList<ExtraItem> ExtraItems { get; }
+    public IReadOnlyList<ExtraItem> ExtrasAndroid { get; }
+    public IReadOnlyList<ExtraItem> ExtrasTv { get; }
+    public IReadOnlyList<ExtraItem> ExtrasMore { get; }
 
     /// <summary>Für die Karte am Infobereich: die letzten Installationen.</summary>
     public ObservableCollection<HistoryRow> Recent { get; } = [];
@@ -245,6 +256,25 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 if (!i.IsBusy) i.Settle(i.State == ItemState.Waiting);
             }
+            // weitere Downloads nur, wenn sie gezeigt werden; unveränderte Antworten (ETag) zählen nicht gegen das Limit
+            if (limit is null && offline < targets.Count && Settings.ShowAvailable)
+                foreach (var e in ExtraItems)
+                {
+                    try
+                    {
+                        e.Release = await _client.LatestAsync(e.Info);
+                    }
+                    catch (ReleaseException ex) when (ex.Kind == ReleaseError.RateLimit)
+                    {
+                        _limitUntil = ex.RetryAt;
+                        limit = ex.RetryAt is { } at ? L.T($"GitHub-Limit, wieder ab {at.ToLocalTime():HH:mm}", $"GitHub limit, again from {at.ToLocalTime():HH:mm}") : L.T("GitHub-Limit erreicht", "GitHub limit reached");
+                        break;
+                    }
+                    catch (ReleaseException)
+                    {
+                        // fehlt einer, bleibt seine Zeile ohne Version; die Windows-Apps zählen mehr
+                    }
+                }
             CheckError = limit ?? (offline > 0 && offline == targets.Count ? L.T("keine Verbindung zu GitHub", "no connection to GitHub") : null);
             // offline oder im Limit: der Zeitgeber versucht es in einer Minute wieder, gespeichert wird erst bei Erfolg
             if (CheckError is null)

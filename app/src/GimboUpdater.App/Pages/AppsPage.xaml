@@ -6,6 +6,74 @@
              xmlns:vm="clr-namespace:GimboUpdater.App.ViewModels"
              Foreground="{DynamicResource TextFillColorPrimaryBrush}">
     <UserControl.Resources>
+        <!-- Zeile eines Speicher-Auftrags (SaveJob): Text, „Ordner zeigen“ oder „Abbrechen“, Balken beim Laden -->
+        <DataTemplate x:Key="SaveNote" DataType="{x:Type vm:SaveJob}">
+            <StackPanel>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{l:T 'Ordner zeigen', 'Show in folder'}" Command="{Binding ShowInFolderCommand}"
+                            VerticalAlignment="Center" Margin="8,0,0,0" Visibility="{Binding ShowFolder, Converter={StaticResource Vis}}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{l:T 'Abbrechen', 'Cancel'}" Command="{Binding CancelCommand}"
+                            VerticalAlignment="Center" Margin="8,0,0,0" Visibility="{Binding Busy, Converter={StaticResource Vis}}" />
+                    <TextBlock Text="&#xE73E;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource OkBrush}" Margin="0,0,6,0"
+                               Visibility="{Binding ShowFolder, Converter={StaticResource Vis}}" />
+                    <TextBlock Text="&#xE783;" Style="{StaticResource Icon}" FontSize="11" Foreground="{StaticResource ErrBrush}" Margin="0,0,6,0"
+                               Visibility="{Binding Failed, Converter={StaticResource Vis}}" />
+                    <TextBlock Text="{Binding Note}" Style="{StaticResource Sub}" VerticalAlignment="Center" />
+                </DockPanel>
+                <ProgressBar Style="{StaticResource Bar}" Value="{Binding Progress, Mode=OneWay}" MaxWidth="420" HorizontalAlignment="Stretch"
+                             Visibility="{Binding Busy, Converter={StaticResource Vis}}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Weiterer Download als Zeile in einer Gruppe: Symbol, Name mit Version, kurze Beschreibung, Speichern-Knopf -->
+        <DataTemplate x:Key="ExtraRow" DataType="{x:Type vm:ExtraItem}">
+            <Border x:Name="Line" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="14,10">
+                <StackPanel>
+                    <DockPanel>
+                        <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="28" Height="28" Margin="0,0,12,0" VerticalAlignment="Center"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Button DockPanel.Dock="Right" Margin="4,0,0,0" Padding="8,6" Command="{Binding GitHubCommand}" VerticalAlignment="Center"
+                                ToolTip="{l:T 'Auf GitHub ansehen', 'View on GitHub'}" AutomationProperties.Name="{l:T 'Auf GitHub ansehen', 'View on GitHub'}">
+                            <TextBlock Text="&#xE774;" Style="{StaticResource Icon}" FontSize="13" />
+                        </Button>
+                        <Button DockPanel.Dock="Right" Margin="8,0,0,0" Padding="8,6" Command="{Binding Save.StartCommand}" VerticalAlignment="Center"
+                                ToolTip="{Binding Tip}" AutomationProperties.Name="{l:T 'Herunterladen', 'Download'}"
+                                IsEnabled="{Binding CanSave}">
+                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="13" />
+                        </Button>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Title}" FontSize="13">
+                                <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding VersionText, Mode=OneWay}" FontWeight="Normal" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </TextBlock>
+                            <TextBlock Text="{Binding Info.Description}" Style="{StaticResource Sub}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ContentControl Content="{Binding Save}" ContentTemplate="{StaticResource SaveNote}" Margin="40,6,0,0" Focusable="False"
+                                    Visibility="{Binding Save.HasNote, Converter={StaticResource Vis}}" />
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <Trigger Property="ItemsControl.AlternationIndex" Value="0">
+                    <Setter TargetName="Line" Property="BorderThickness" Value="0" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Gruppe der rechten Spalte: Überschrift mit Symbol, darunter eine Karte mit den Zeilen -->
+        <Style x:Key="ExtraGroup" TargetType="ItemsControl">
+            <Setter Property="ItemTemplate" Value="{StaticResource ExtraRow}" />
+            <Setter Property="AlternationCount" Value="1000" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <Border Style="{StaticResource Row}" Padding="0">
+                            <ItemsPresenter />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <!-- Eine App als Karte: Symbol, Name mit Zustand, Versionen oder Beschreibung, rechts die Knöpfe; darunter Fortschritt und Neuerungen -->
         <DataTemplate x:Key="AppRow" DataType="{x:Type vm:AppItem}">
             <Border Style="{StaticResource Row}" Padding="16,12" ToolTip="{Binding Tip}">
@@ -19,6 +87,11 @@
                                     Visibility="{Binding ShowPlainPrimary, Converter={StaticResource Vis}}" />
                             <Button Content="{l:T 'Abbrechen', 'Cancel'}" Command="{Binding CancelDownloadCommand}" Padding="12,5"
                                     Visibility="{Binding CanCancel, Converter={StaticResource Vis}}" />
+                            <Button Margin="8,0,0,0" Padding="9,7" Command="{Binding Portable.StartCommand}" ToolTip="{Binding PortableTip}"
+                                    AutomationProperties.Name="{l:T 'Portable Version herunterladen', 'Download portable version'}"
+                                    Visibility="{Binding CanPortable, Converter={StaticResource Vis}}" IsEnabled="{Binding Portable.Busy, Converter={StaticResource Not}}">
+                                <TextBlock Text="&#xF012;" Style="{StaticResource Icon}" />
+                            </Button>
                             <Button Margin="8,0,0,0" Padding="9,7" Click="OnMore" Tag="{Binding}"
                                     Visibility="{Binding ShowMore, Converter={StaticResource Vis}}"
                                     ToolTip="{l:T 'Mehr: öffnen, auf GitHub ansehen, Updates für diese App', 'More: open, view on GitHub, updates for this app'}">
@@ -39,6 +112,9 @@
                                          Visibility="{Binding ShowProgress, Converter={StaticResource Vis}}" />
                         </StackPanel>
                     </DockPanel>
+                    <!-- portable ZIP: Fortschritt, gespeichert oder Fehler -->
+                    <ContentControl Content="{Binding Portable}" ContentTemplate="{StaticResource SaveNote}" Margin="50,6,0,0" Focusable="False"
+                                    Visibility="{Binding Portable.HasNote, Converter={StaticResource Vis}}" />
                     <!-- Neuerungen des Updates zum Aufklappen -->
                     <StackPanel Margin="50,8,0,0" Visibility="{Binding HasNews, Converter={StaticResource Vis}}">
                         <Button Style="{StaticResource Link}" Command="{Binding ToggleNewsCommand}" HorizontalAlignment="Left" Margin="-4,0,0,0">
@@ -75,7 +151,7 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" b:Wheel.ScrollPage="True">
-        <StackPanel MaxWidth="1000" Margin="28,14,28,24">
+        <StackPanel x:Name="Body" MaxWidth="1000" Margin="28,14,28,24">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,8,0,0">
                     <Button Command="{Binding CheckCommand}" Padding="12,5" IsEnabled="{Binding IsChecking, Converter={StaticResource Not}}"
@@ -109,24 +185,59 @@
                 </DockPanel>
             </Border>
 
-            <StackPanel Visibility="{Binding Updates.Count, Converter={StaticResource Vis}}">
-                <DockPanel Margin="0,10,0,0">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{l:T 'Alle aktualisieren', 'Update all'}" Command="{Binding UpdateAllCommand}"
-                            VerticalAlignment="Bottom" Margin="0,0,0,4" Visibility="{Binding HasUpdates, Converter={StaticResource Vis}}" />
-                    <TextBlock Text="{l:T 'UPDATES', 'UPDATES'}" Style="{StaticResource Group}" />
-                </DockPanel>
-                <ItemsControl ItemsSource="{Binding Updates}" ItemTemplate="{StaticResource AppRow}" Focusable="False" />
-            </StackPanel>
+            <!-- links die Windows-Apps, rechts alles andere zum Herunterladen; im schmalen Fenster untereinander (AppsPage.xaml.cs) -->
+            <Grid x:Name="Cols">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition x:Name="GapCol" Width="28" />
+                    <ColumnDefinition x:Name="RightCol" Width="2*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel Grid.Column="0">
+                <StackPanel Visibility="{Binding Updates.Count, Converter={StaticResource Vis}}">
+                    <DockPanel Margin="0,10,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{l:T 'Alle aktualisieren', 'Update all'}" Command="{Binding UpdateAllCommand}"
+                                VerticalAlignment="Bottom" Margin="0,0,0,4" Visibility="{Binding HasUpdates, Converter={StaticResource Vis}}" />
+                        <TextBlock Text="{l:T 'UPDATES', 'UPDATES'}" Style="{StaticResource Group}" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Updates}" ItemTemplate="{StaticResource AppRow}" Focusable="False" />
+                </StackPanel>
 
-            <StackPanel Visibility="{Binding Current.Count, Converter={StaticResource Vis}}">
-                <TextBlock Text="{l:T 'INSTALLIERT', 'INSTALLED'}" Style="{StaticResource Group}" />
-                <ItemsControl ItemsSource="{Binding Current}" ItemTemplate="{StaticResource AppRow}" Focusable="False" />
-            </StackPanel>
+                <StackPanel Visibility="{Binding Current.Count, Converter={StaticResource Vis}}">
+                    <TextBlock Text="{l:T 'INSTALLIERT', 'INSTALLED'}" Style="{StaticResource Group}" />
+                    <ItemsControl ItemsSource="{Binding Current}" ItemTemplate="{StaticResource AppRow}" Focusable="False" />
+                </StackPanel>
 
-            <StackPanel Visibility="{Binding Available.Count, Converter={StaticResource Vis}}">
-                <TextBlock Text="{l:T 'WEITERE GIMBO-APPS FÜR WINDOWS', 'MORE GIMBO APPS FOR WINDOWS'}" Style="{StaticResource Group}" />
-                <ItemsControl ItemsSource="{Binding Available}" ItemTemplate="{StaticResource AppRow}" Focusable="False" />
-            </StackPanel>
+                <StackPanel Visibility="{Binding Available.Count, Converter={StaticResource Vis}}">
+                    <TextBlock Text="{l:T 'WEITERE APPS FÜR WINDOWS', 'MORE APPS FOR WINDOWS'}" Style="{StaticResource Group}" />
+                    <ItemsControl ItemsSource="{Binding Available}" ItemTemplate="{StaticResource AppRow}" Focusable="False" />
+                </StackPanel>
+                </StackPanel>
+
+                <StackPanel x:Name="Right" Grid.Column="2" Visibility="{Binding ShowAvailable, Converter={StaticResource Vis}}">
+                    <TextBlock Text="{l:T 'MEHR VON HIARNI', 'MORE FROM HIARNI'}" Style="{StaticResource Group}" />
+                    <TextBlock Text="{l:T 'Apps und Erweiterungen für andere Geräte, zum Herunterladen', 'Apps and add-ons for other devices, to download'}"
+                               Style="{StaticResource Sub}" Margin="4,-2,0,4" />
+                    <StackPanel Orientation="Horizontal" Margin="4,10,0,6">
+                        <TextBlock Text="&#xE8EA;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,6,0" />
+                        <TextBlock Text="ANDROID" Style="{StaticResource Group}" Margin="0" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding ExtrasAndroid}" Style="{StaticResource ExtraGroup}" />
+                    <StackPanel Orientation="Horizontal" Margin="4,10,0,6">
+                        <TextBlock Text="&#xE7F4;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:T 'FIRE TV UND ANDROID TV', 'FIRE TV AND ANDROID TV'}" Style="{StaticResource Group}" Margin="0" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding ExtrasTv}" Style="{StaticResource ExtraGroup}" />
+                    <StackPanel Orientation="Horizontal" Margin="4,10,0,6">
+                        <TextBlock Text="&#xEA86;" Style="{StaticResource Icon}" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:T 'ERWEITERUNGEN', 'ADD-ONS'}" Style="{StaticResource Group}" Margin="0" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding ExtrasMore}" Style="{StaticResource ExtraGroup}" />
+                </StackPanel>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

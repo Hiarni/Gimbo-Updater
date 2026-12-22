@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:GimboUpdater.App"
         xmlns:pages="clr-namespace:GimboUpdater.App.Pages"
         Title="Gimbo Updater" Icon="Assets/icon-32.png"
-        Width="1080" Height="760" MinWidth="660" MinHeight="540"
+        Width="1280" Height="760" MinWidth="660" MinHeight="540"
         WindowStartupLocation="CenterScreen"
         TextOptions.TextFormattingMode="Display">
     <Grid>

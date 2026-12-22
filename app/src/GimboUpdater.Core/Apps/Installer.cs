@@ -20,28 +20,7 @@ public static class Installer
         var part = target + ".part";
         try
         {
-            using (var resp = await http.GetAsync(release.AssetUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
-            {
-                resp.EnsureSuccessStatusCode();
-                var total = resp.Content.Headers.ContentLength ?? release.Size;
-                await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                await using var dst = File.Create(part);
-                var buf = new byte[81920];
-                long got = 0;
-                int n;
-                var last = Stopwatch.StartNew();
-                while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
-                {
-                    await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
-                    got += n;
-                    if (last.ElapsedMilliseconds > 150)
-                    {
-                        progress?.Report((got, total));
-                        last.Restart();
-                    }
-                }
-                progress?.Report((got, total));
-            }
+            await FileSaver.FetchAsync(http, release.AssetUrl, part, release.Size, progress, ct).ConfigureAwait(false);
             if (await HashAsync(part, ct).ConfigureAwait(false) != release.Sha256)
                 throw new InvalidOperationException(L.T("Das geladene Setup ist beschädigt (Prüfsumme stimmt nicht). Es wurde nichts installiert.",
                                                         "The downloaded setup is damaged (checksum mismatch). Nothing was installed."));
@@ -60,10 +39,7 @@ public static class Installer
         if (!release.Signed || release.Sha256 is not { Length: 64 })
             throw new InvalidOperationException(L.T($"{app.Name} {release.VersionText} hat keine gültige Gimbo-Signatur und wird darum nicht installiert.",
                                                     $"{app.Name} {release.VersionText} has no valid Gimbo signature and is therefore not installed."));
-        var u = release.AssetUrl;
-        if (u.Scheme != Uri.UriSchemeHttps || !u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
-            || !u.AbsolutePath.StartsWith($"/{app.Owner}/{app.Repo}/releases/download/", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException(L.T("Die Download-Adresse gehört nicht zum Repo der App.", "The download address does not belong to the app's repository."));
+        FileSaver.CheckSource(app.Owner, app.Repo, release.AssetUrl);
     }
 
     /// <summary>Prüft die Datei unmittelbar vor dem Start noch einmal und führt das Setup still aus.</summary>

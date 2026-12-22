@@ -18,8 +18,8 @@ internal static class Screenshots
         w.WindowStartupLocation = WindowStartupLocation.Manual;
         w.Left = 40;
         w.Top = 40;
-        w.Width = 1080;
-        w.Height = 760;
+        w.Width = 1280;
+        w.Height = 820;
         w.Show();
         await Settle();
         await Shoot(w, Path.Combine(folder, "apps.png"));
@@ -56,7 +56,10 @@ internal static class Screenshots
             var item = vm.Items.First(i => i.Repo == repo);
             if (have is not null) item.Installed = new Installed(Versions.Parse(have)!, @"C:\Program Files\" + item.Name, @"C:\Program Files\" + item.Name + @"\" + item.Info.ExeNames[0], perMachine);
             item.Release = new Release(Versions.Parse(latest)!, "v" + latest, $"{repo}-Setup-v{latest}.exe", new Uri("https://github.com/"), size, null, true,
-                news, item.Info.RepoUrl, DateTimeOffset.Now);
+                news, item.Info.RepoUrl, DateTimeOffset.Now)
+            {
+                Portable = new ReleaseAsset($"{repo}-v{latest}.zip", new Uri("https://github.com/"), size * 9 / 10, null, true),
+            };
             item.Settle();
         }
 
@@ -80,6 +83,20 @@ internal static class Screenshots
         Set("Gimbo-Stats", null, "2.4.0", 0, false);
         Set("GUI-for-IPBan", null, "1.5.0", 0, true);
         Set("Materialmanager", null, "0.3.1", 0, false);
+
+        vm.Items.First(i => i.Repo == "Materialmanager").Portable.ShowSaved("Materialmanager-v0.3.1-Portable-win-x64.zip", true);
+
+        // weitere Downloads wie auf GitHub
+        foreach (var (repo, version, signed) in new (string, string?, bool)[]
+                 {
+                     ("Gimbo-Calendar", "2.34.0", false), ("Gimbo-Gallery", "2.33.1", false), ("Gimbo-Air", "1.4.0", true), ("Gimbo-Home", "1.6.3", true),
+                     ("Gimbo-Auth", "0.1.8", true), ("WiFi-Disabler", "1.2.0", false), ("Gimbo-Launcher", "2.1.10", true), ("Ephyro", "0.7.0", true),
+                     ("Rainmeter-Sonder", "26.12.17", false), ("GMod-Server-Sounds", "1.2.0", false), ("FACommands", null, false),
+                 })
+        {
+            var e = vm.ExtraItems.First(x => x.Info.Repo == repo);
+            e.Release = new ExtraRelease(version, new ReleaseAsset(repo + ".apk", new Uri("https://github.com/"), 12_000_000, null, signed), e.Info.RepoUrl);
+        }
 
         // eine App wartet, weil sie gerade läuft
         vm.Items.First(i => i.Repo == "Gimbo-Viewer").State = ItemState.Waiting;

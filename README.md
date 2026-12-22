@@ -40,7 +40,9 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 | **Installieren** | Auf Klick, für alle auf einmal oder automatisch; eine laufende App wird erst nach dem Schließen aktualisiert, **Jetzt** schließt sie und startet sie danach wieder |
 | **Je App** | Wie eingestellt, automatisch, nur Hinweis oder ignorieren; eine Version lässt sich überspringen |
 | **Neuerungen** | „Was ist neu“ aus dem Changelog der App, direkt in der Liste |
-| **Neue Apps** | Nicht installierte Gimbo-Apps mit Beschreibung; **Installieren** öffnet deren Setup |
+| **Neue Apps** | Nicht installierte Apps für Windows mit Beschreibung; **Installieren** öffnet deren Setup |
+| **Portabel** | Der ZIP-Knopf neben jeder App speichert ihre portable Version in „Downloads“, geprüft gegen die Prüfsumme |
+| **Mehr von Hiarni** | Zweite Spalte mit Apps für Android, Fire TV und Android TV und mit Erweiterungen, zum Herunterladen nach „Downloads“ |
 | **Infobereich** | Klick zeigt eine Karte mit Updates und dem Verlauf, Rechtsklick ein Menü, Doppelklick das Fenster |
 | **Meldung** | Kurz unten rechts bei neuen Versionen, je Version einmal |
 
@@ -55,6 +57,9 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 Gimbo Backup, Gimbo Konverter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI für IPBan, Materialmanager und Gimbo Updater selbst.
 Erkannt wird über den Eintrag des Setups in Windows. Eine portabel entpackte App ohne Setup sieht Gimbo Updater nicht.
 
+**Zum Herunterladen** (Spalte „Mehr von Hiarni“): Gimbo Kalender, Gimbo Galerie, Gimbo Air, Gimbo Home, Gimbo Auth und WiFi-Disabler für Android, Gimbo Launcher und Ephyro für Fire TV und Android TV, Sonder für Rainmeter, GMod Server Sounds und FACommands.
+Diese Dateien werden nur gespeichert, nie geöffnet oder installiert. Was keine Gimbo-Signatur trägt, ist im Tooltip als „nicht signiert“ markiert.
+
 ## Apps unter „Programme“
 
 Sechs Gimbo-Apps liegen unter „Programme“ und brauchen für ein Update Adminrechte (Wall, Backup, Defragger, Covery, Locker, GUI für IPBan).
@@ -67,7 +72,7 @@ Geht der PC nur über einen Proxy ins Internet, der allein im Benutzerkonto eing
 ## Darauf ist Verlass
 
 - **Nur signierte Updates:** Installiert wird nur, wenn die Gimbo-Signatur zur Datei, zur Version und zur Prüfsumme passt. Sonst bleibt alles, wie es war.
-- **Nur von GitHub:** Dateien kommen ausschließlich aus den Releases der Gimbo-Repos (`github.com/Hiarni/...`), über HTTPS.
+- **Nur von GitHub:** Dateien kommen ausschließlich aus den Releases der Gimbo-Repos (`github.com/Hiarni/...`), über HTTPS. Jede geladene Datei wird gegen die Prüfsumme geprüft, die GitHub zu ihr angibt.
 - **Kein Eingriff in laufende Arbeit:** Automatisch wird nur installiert, wenn die App gerade nicht läuft.
 - **Adminrechte eng begrenzt:** Die Aufgabe nimmt keine Pfade, Adressen oder Befehle an, nur App-Namen aus der eingebauten Liste. Sie läuft als SYSTEM statt im Benutzerkonto, damit kein Programm des Kontos über Umgebungsvariablen eigenen Code mit Adminrechten starten kann. Starten dürfen sie angemeldete Benutzer, ändern nur Administratoren.
 - **Server:** Gimbo Updater spricht nur mit GitHub (`api.github.com` für die Suche, `github.com` für den Download). Kein Konto, keine Telemetrie.

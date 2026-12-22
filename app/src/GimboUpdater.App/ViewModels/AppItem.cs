@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Diagnostics;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -25,12 +26,16 @@ public sealed partial class AppItem : ObservableObject
 {
     private readonly MainViewModel _owner;
 
-    public AppItem(MainViewModel owner, AppInfo info)
+    public AppItem(MainViewModel owner, AppInfo info, HttpClient http)
     {
         _owner = owner;
         Info = info;
-        Icon = LoadIcon(info);
+        Icon = LoadIcon(info.Repo);
+        Portable = new SaveJob(http, info.Owner, info.Repo, () => Release?.Portable);
     }
+
+    /// <summary>Portable ZIP in „Downloads“ speichern.</summary>
+    public SaveJob Portable { get; }
 
     public AppInfo Info { get; }
     public ImageSource? Icon { get; }
@@ -134,6 +139,10 @@ public sealed partial class AppItem : ObservableObject
     public bool ShowPlainPrimary => ShowPrimary && !PrimaryAccent;
     public string Arrow => ShowArrow ? "  →  " : "";
     public bool ShowMore => Installed is not null && !IsBusy;
+    public bool CanPortable => Release?.Portable is not null && !IsBusy;
+    public string PortableTip => Release?.Portable is { } z
+        ? L.T($"Portable Version herunterladen: {z.Name} ({Installer.SizeText(z.Size)}) in Downloads speichern", $"Download the portable version: save {z.Name} ({Installer.SizeText(z.Size)}) to Downloads")
+        : "";
     public string Tip => Release is { } r && State == ItemState.Update
         ? L.T($"{Name} {r.VersionText} laden, prüfen und still installieren", $"Download, verify and silently install {Name} {r.VersionText}")
         : Info.Description;
@@ -151,7 +160,7 @@ public sealed partial class AppItem : ObservableObject
                      nameof(HasUpdate), nameof(IsBusy), nameof(CanCancel), nameof(ShowProgress), nameof(HasNews), nameof(News), nameof(NewsHead),
                      nameof(ShowArrow), nameof(OldVersion), nameof(NewVersion), nameof(Detail), nameof(Chip), nameof(ChipKind),
                      nameof(PrimaryText), nameof(PrimaryAccent), nameof(ShowPrimary), nameof(ShowMore), nameof(Tip),
-                     nameof(ShowAccentPrimary), nameof(ShowPlainPrimary), nameof(Arrow),
+                     nameof(ShowAccentPrimary), nameof(ShowPlainPrimary), nameof(Arrow), nameof(CanPortable), nameof(PortableTip),
                  })
             OnPropertyChanged(p);
     }
@@ -198,13 +207,14 @@ public sealed partial class AppItem : ObservableObject
     [RelayCommand]
     private void CancelDownload() => Cancel?.Cancel();
 
-    private static ImageSource? LoadIcon(AppInfo info)
+    /// <summary>Eingebautes Symbol unter Assets/apps.</summary>
+    public static ImageSource? LoadIcon(string name)
     {
         try
         {
             var img = new BitmapImage();
             img.BeginInit();
-            img.UriSource = new Uri($"pack://application:,,,/Assets/apps/{info.Repo}.png");
+            img.UriSource = new Uri($"pack://application:,,,/Assets/apps/{name}.png");
             img.CacheOption = BitmapCacheOption.OnLoad;
             img.EndInit();
             img.Freeze();
