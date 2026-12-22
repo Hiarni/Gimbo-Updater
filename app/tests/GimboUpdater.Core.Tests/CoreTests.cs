@@ -22,6 +22,8 @@ public class VersionTests
     [Theory]
     [InlineData("Gimbo-Wall-Setup-v3.2.1.exe", "3.2.1", true)]
     [InlineData("GimboStats-Setup-3.5.5-x64.exe", "3.5.5", true)]
+    [InlineData("Gimbo-Calendar-2.34.0.apk", "2.34.0", true)]
+    [InlineData("Gimbo-Gallery-2.33.1.apk", "2.33.1", true)]
     [InlineData("Gimbo-Wall-Setup-v3.2.10.exe", "3.2.1", false)]
     [InlineData("Gimbo-Wall-Setup-v13.2.1.exe", "3.2.1", false)]
     [InlineData("Gimbo-Wall-Setup-v3.2.0.exe", "3.2.1", false)]
@@ -152,6 +154,23 @@ public class ReleaseTests
         r = ReleaseClient.ParseExtra(json, fa)!;
         Assert.Null(r.VersionText);
         Assert.False(r.Asset.Signed);
+    }
+
+    [Theory]
+    [InlineData("Gimbo-Calendar", "v2.35.0", "Gimbo-Calendar-2.35.0.apk")]
+    [InlineData("Gimbo-Gallery", "v2.34.0", "Gimbo-Gallery-2.34.0.apk")]
+    public void SignedApkIsRecognized(string repo, string tag, string apk)
+    {
+        var (pub, sign) = SignatureTests.NewKey();
+        var json = JsonSerializer.Serialize(new
+        {
+            tag_name = tag, draft = false, prerelease = false,
+            body = "<!-- gimbo-signature\n" + apk + " " + sign(apk, Sha) + "\n-->", html_url = $"https://github.com/Hiarni/{repo}/releases/tag/{tag}",
+            assets = new object[] { new { name = apk, browser_download_url = $"https://github.com/Hiarni/{repo}/releases/download/{tag}/{apk}", size = 9, digest = "sha256:" + Sha } },
+        });
+        var extra = Extras.All.Single(e => e.Repo == repo);
+        Assert.True(ReleaseClient.ParseExtra(json, extra, pub)!.Asset.Signed);
+        Assert.False(ReleaseClient.ParseExtra(json, extra)!.Asset.Signed); // fremder Schlüssel
     }
 
     [Fact]
