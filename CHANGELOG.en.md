@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.2.1
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Checking no longer uses up the GitHub limit: unchanged releases cost no request, even after several restarts |
+| <picture><img src="https://img.shields.io/badge/Settings-14B8A6?style=flat-square" alt="Settings"></picture> | After switching on “More apps and downloads”, versions and download buttons are ready right away |
+| <picture><img src="https://img.shields.io/badge/Downloads-F59E0B?style=flat-square" alt="Downloads"></picture> | A file without a checksum from GitHub is no longer saved unchecked |
+
+</details>
+
 ## 1.2.0
 
 - Saves the portable version of any Windows app to “Downloads” with one click

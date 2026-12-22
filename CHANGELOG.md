@@ -12,6 +12,21 @@
 
 </div>
 
+## 1.2.1
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Die Suche verbraucht das GitHub-Limit nicht mehr: unveränderte Releases kosten keine Abfrage, auch nach mehreren Programmstarts |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-14B8A6?style=flat-square" alt="Einstellungen"></picture> | Nach dem Einschalten von „Weitere Apps und Downloads“ stehen Versionen und Download-Knöpfe sofort bereit |
+| <picture><img src="https://img.shields.io/badge/Downloads-F59E0B?style=flat-square" alt="Downloads"></picture> | Eine Datei, für die GitHub keine Prüfsumme nennt, wird nicht mehr ungeprüft gespeichert |
+
+</details>
+
 ## 1.2.0
 
 - Speichert die portable Version jeder Windows-App mit einem Klick in „Downloads“
