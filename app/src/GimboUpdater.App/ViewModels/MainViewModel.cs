@@ -648,6 +648,8 @@ public sealed partial class MainViewModel : ObservableObject
             Save();
             OnPropertyChanged();
             Regroup();
+            // eingeschaltet: die neuen Einträge gleich mit Version zeigen, nicht erst bei der nächsten geplanten Suche
+            if (value && !_demo) CheckCommand.Execute(null);
         }
     }
 
