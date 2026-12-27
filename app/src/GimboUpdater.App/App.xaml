@@ -261,20 +261,20 @@
                 </Setter>
             </Style>
 
-            <!-- Seitenleiste: mit Beschriftung 92 px breit, nur Symbole 64 px (MainViewModel.NavLabels) -->
-            <Style x:Key="Nav" TargetType="RadioButton">
+            <!-- Seitenleiste, Seiten als RadioButton und Beenden als Button: mit Beschriftung 92 px breit, nur Symbole 64 px (MainViewModel.NavLabels) -->
+            <Style x:Key="Nav" TargetType="ButtonBase">
                 <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
                 <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True" />
                 <Setter Property="Height" Value="62" />
                 <Setter Property="Margin" Value="0,0,0,2" />
                 <Setter Property="Cursor" Value="Hand" />
                 <Setter Property="Foreground" Value="{StaticResource Text3}" />
-                <Setter Property="GroupName" Value="nav" />
+                <Setter Property="RadioButton.GroupName" Value="nav" />
                 <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
                 <Setter Property="ToolTipService.Placement" Value="Right" />
                 <Setter Property="Template">
                     <Setter.Value>
-                        <ControlTemplate TargetType="RadioButton">
+                        <ControlTemplate TargetType="ButtonBase">
                             <Grid Background="Transparent">
                                 <Border x:Name="Bd" Margin="8,2" CornerRadius="12" Background="Transparent" />
                                 <Border x:Name="Bar" Width="3" Height="26" HorizontalAlignment="Left" CornerRadius="0,2,2,0" Background="{StaticResource GoFill}" Visibility="Collapsed" />
@@ -291,7 +291,7 @@
                                     <Setter Property="Foreground" Value="{StaticResource Text2}" />
                                     <Setter TargetName="Bd" Property="Background" Value="#0DFFFFFF" />
                                 </Trigger>
-                                <Trigger Property="IsChecked" Value="True">
+                                <Trigger Property="ToggleButton.IsChecked" Value="True">
                                     <Setter Property="Foreground" Value="{StaticResource Text1}" />
                                     <Setter TargetName="Bd" Property="Background" Value="#14FFFFFF" />
                                     <Setter TargetName="Bar" Property="Visibility" Value="Visible" />

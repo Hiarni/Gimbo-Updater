@@ -75,7 +75,7 @@
                         <ui:SymbolIcon FontSize="17" Foreground="{StaticResource Text3}" Style="{StaticResource ToggleIcon}" />
                     </Button>
                     <RadioButton x:Name="NavSettings" Content="{local:T 'Einstellungen', 'Settings'}" Style="{StaticResource Nav}" Tag="{x:Static ui:SymbolRegular.Settings24}" Checked="OnNav" />
-                    <RadioButton Content="{local:T 'Beenden', 'Exit'}" Style="{StaticResource Nav}" GroupName="exit" Tag="{x:Static ui:SymbolRegular.Power24}" Click="OnExit"
+                    <Button Content="{local:T 'Beenden', 'Exit'}" Style="{StaticResource Nav}" Tag="{x:Static ui:SymbolRegular.Power24}" Click="OnExit"
                                  ToolTip="{local:T 'Gimbo Updater ganz beenden, auch im Infobereich', 'Exit Gimbo Updater completely, including the notification area'}" />
                 </StackPanel>
                 <StackPanel KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
