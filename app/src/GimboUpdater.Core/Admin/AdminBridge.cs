@@ -4,6 +4,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GimboUpdater.Core.Util;
 
 namespace GimboUpdater.Core.Admin;
 
@@ -72,13 +73,29 @@ public static class AdminBridge
     /// <summary>Startet die Aufgabe (ohne UAC). false, wenn es sie nicht gibt oder Windows den Start ablehnt.</summary>
     public static bool Run() => Schtasks($"/run /tn \"{TaskName}\"") == 0;
 
-    public static void Request(AdminRequest request)
+    /// <returns>Die Auftragsdatei, für <see cref="Withdraw"/>.</returns>
+    public static string Request(AdminRequest request)
     {
         Directory.CreateDirectory(RequestDir);
         var file = Path.Combine(RequestDir, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}.json");
         File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(request, Json));
         File.Move(file + ".tmp", file);
+        return file;
     }
+
+    /// <summary>Nicht angenommenen Auftrag zurückziehen: sonst führt ihn die Aufgabe aus, sobald sie irgendwann wieder läuft.</summary>
+    public static void Withdraw(string file)
+    {
+        try { File.Delete(file); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Eigenes Update gescheitert? Die Aufgabe meldet „Installing“ und endet; läuft danach noch die alte Fassung, wurde das Setup nicht fertig.
+    /// (Die erste Minute zählt nicht: da kann es noch arbeiten.)
+    /// </summary>
+    public static bool SelfUpdateFailed(AdminState? state, Version running, DateTime utcNow) =>
+        state is { Phase: AdminPhase.Installing } && Versions.Parse(state.Version) is { } v && v > running
+        && utcNow - state.At > TimeSpan.FromMinutes(1) && utcNow - state.At < TimeSpan.FromDays(1);
 
     /// <summary>Holt alle Aufträge und löscht sie; kaputte Dateien zählen nicht. Nur aus Ordnern, die Administratoren gehören.</summary>
     public static List<AdminRequest> TakeRequests() => OwnedByAdmins(DataDir) && OwnedByAdmins(RequestDir) ? TakeRequests(RequestDir) : [];

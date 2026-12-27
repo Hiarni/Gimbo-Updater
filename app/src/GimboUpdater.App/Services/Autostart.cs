@@ -26,6 +26,24 @@ public static class Autostart
         }
     }
 
+    /// <summary>
+    /// Zeigt der Eintrag auf eine andere Kopie (erst portabel benutzt, dann installiert), die installierte eintragen: sonst startet Windows weiter
+    /// die alte, und die kann Apps unter „Programme“ nicht von selbst aktualisieren. Abgeschaltet bleibt abgeschaltet.
+    /// </summary>
+    public static void TakeOver()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(Key);
+            if (k?.GetValue(Name) is not string || IsOn) return;
+        }
+        catch
+        {
+            return;
+        }
+        Set(true);
+    }
+
     public static void Set(bool on)
     {
         try

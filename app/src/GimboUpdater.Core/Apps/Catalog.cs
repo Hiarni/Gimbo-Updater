@@ -26,8 +26,6 @@ public sealed record AppInfo(
     public string Name => L.German ? NameDe : NameEn;
     public string Description => L.German ? DescDe : DescEn;
     public Uri RepoUrl => new($"https://github.com/{Owner}/{Repo}");
-    public Uri ReleasesUrl => new($"https://github.com/{Owner}/{Repo}/releases/latest");
-    public Uri IconUrl => new($"https://raw.githubusercontent.com/{Owner}/{Repo}/main/docs/icon.png");
     public bool IsSelf => Repo == Catalog.SelfRepo;
 
     /// <summary>Regex für die portable ZIP unter den Release-Dateien (leer: keine).</summary>

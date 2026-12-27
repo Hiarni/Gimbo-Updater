@@ -294,7 +294,11 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             // Registry lesen geht schnell: neu Installiertes oder Entferntes gleich mitnehmen
-            foreach (var i in Items.Where(i => !i.IsBusy)) i.Installed = Detector.Find(i.Info);
+            foreach (var i in Items.Where(i => !i.IsBusy))
+            {
+                i.Installed = Detector.Find(i.Info);
+                i.Settle(i.State == ItemState.Waiting); // auch wenn GitHub danach nicht antwortet
+            }
             var targets = Items.Where(i => i.IsInstalled || Settings.ShowAvailable).ToList();
             string? limit = null;
             int offline = 0;
@@ -413,8 +417,23 @@ public sealed partial class MainViewModel : ObservableObject
             if (i.Info.IsSelf) continue; // das Programm selbst zuletzt
             await InstallAsync(i, force: false, automatic: true);
         }
-        if (Settings.Effective(Self.Repo) == UpdateMode.Auto && Self.HasUpdate && !Skipped(Self) && Self.Release!.Signed && !Self.IsBusy && Busy is null && !SaveJobs.Any(j => j.Busy) && Quiet(Self))
+        if (Settings.Effective(Self.Repo) == UpdateMode.Auto && Self.HasUpdate && !Skipped(Self) && Self.Release!.Signed && !Self.IsBusy && Busy is null && !SaveJobs.Any(j => j.Busy) && Quiet(Self)
+            && !SelfFailedLately(Self.Release.VersionText))
             await InstallAsync(Self, force: true, automatic: true);
+    }
+
+    /// <summary>Eigenes Update eben erst gescheitert: von selbst frühestens nach einem Tag wieder, sonst beendet sich das Programm dafür immer aufs Neue.</summary>
+    internal bool SelfFailedLately(string version) =>
+        Settings.History.Any(h => h.Repo == Self.Repo && h.Version == version && !h.Ok && DateTime.Now - h.At < TimeSpan.FromDays(1));
+
+    /// <summary>Beim Start: das eigene Update über die Admin-Aufgabe hat sich nicht durchgesetzt. Einmal festhalten und melden.</summary>
+    public void SelfUpdateFailed(AdminState state)
+    {
+        if (state.Version is not { } version || SelfFailedLately(version)) return;
+        Settings.AddHistory(Self.Repo, version, false);
+        Save();
+        Regroup();
+        if (Settings.Notify) Announce?.Invoke("Error", L.T("Gimbo Updater nicht aktualisiert", "Gimbo Updater not updated"), L.T($"Das Setup für {version} wurde nicht fertig.", $"The setup for {version} did not finish."));
     }
 
     // ---------- Installieren
@@ -450,12 +469,14 @@ public sealed partial class MainViewModel : ObservableObject
             // in der Schlange übersprungen, ignoriert oder nicht mehr automatisch?
             if (Skipped(item) && (automatic || !skipped)) return;
             if (automatic && !item.UserWait && Settings.Effective(item.Repo) != UpdateMode.Auto) return;
-            if (Detector.Find(item.Info) is { } fresh && fresh.Version >= release.Version)
+            // oder inzwischen deinstalliert: dann nicht wieder installieren
+            item.Installed = Detector.Find(item.Info);
+            if (item.Installed is not { } fresh || fresh.Version >= release.Version)
             {
-                item.Installed = fresh;
                 item.Settle();
                 return;
             }
+            inst = fresh;
             // während des Wartens auf eine andere Installation geöffnet oder geschlossen?
             running = Running.Is(item.Info, inst);
             if (running && !force && !item.Info.IsSelf)
@@ -517,6 +538,11 @@ public sealed partial class MainViewModel : ObservableObject
             item.State = ItemState.Failed;
             item.Declined = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 };
             item.Error = item.Declined ? L.T("Adminrechte abgelehnt", "Administrator rights declined") : ex.Message;
+            if (!item.Declined)
+            {
+                Settings.AddHistory(item.Repo, release.VersionText, false);
+                Save();
+            }
         }
         finally
         {
@@ -600,10 +626,11 @@ public sealed partial class MainViewModel : ObservableObject
         item.Progress = 0;
         item.State = ItemState.Downloading;
         item.ProgressText = L.T("wartet auf die Admin-Aufgabe …", "waiting for the admin task …");
-        AdminBridge.Request(new AdminRequest { Apps = [item.Repo], German = L.German });
+        var request = AdminBridge.Request(new AdminRequest { Apps = [item.Repo], German = L.German });
         if (!await Task.Run(AdminBridge.Run))
         {
             AdminReady = false;
+            AdminBridge.Withdraw(request);
             throw new InvalidOperationException(L.T("Die Admin-Aufgabe ließ sich nicht starten. Unter Einstellungen neu einrichten.", "The admin task could not be started. Set it up again under Settings."));
         }
         var stop = DateTime.UtcNow.AddMinutes(30);
@@ -626,6 +653,7 @@ public sealed partial class MainViewModel : ObservableObject
                 }
                 // nicht einmal angenommen: Aufgabe aus einer alten Einrichtung oder Ordner nicht gesichert. Knopf zum Einrichten zeigen.
                 AdminReady = false;
+                AdminBridge.Withdraw(request);
                 item.Error = L.T("Die Admin-Aufgabe nimmt keine Aufträge an. Unter Einstellungen neu einrichten.", "The admin task does not accept requests. Set it up again under Settings.");
                 return;
             }
@@ -732,7 +760,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (policy == AppPolicy.Ignore) Drop(item);
         DropWaiting();
         Regroup();
-        if (policy == AppPolicy.Auto) _ = AutoInstallAsync();
+        if (Settings.Effective(item.Repo) == UpdateMode.Auto) _ = AutoInstallAsync();
     }
 
     public void Skip(AppItem item)

@@ -1,4 +1,6 @@
+using GimboUpdater.App.Services;
 using GimboUpdater.App.ViewModels;
+using GimboUpdater.Core.Admin;
 using GimboUpdater.Core.Apps;
 using GimboUpdater.Core.Settings;
 
@@ -88,6 +90,66 @@ public sealed class ViewModelTests : IDisposable
         Set("Gimbo-Wall", "3.3.0", "3.3.0").Release = null;
         _wall.Settle();
         Assert.Equal(L("Noch nicht geprüft", "Not checked yet"), _vm.Headline);
+    }
+
+    [Fact]
+    public void FailedSelfUpdateIsReportedOnceAndNotRetriedAtOnce()
+    {
+        var said = new List<string>();
+        _vm.Announce += (kind, _, _) => said.Add(kind);
+        var state = new AdminState { Phase = AdminPhase.Installing, Version = "1.4.0" };
+        Assert.False(_vm.SelfFailedLately("1.4.0"));
+        _vm.SelfUpdateFailed(state);
+        _vm.SelfUpdateFailed(state); // nächster Start am selben Tag
+        Assert.Equal(["Error"], said);
+        Assert.True(_vm.SelfFailedLately("1.4.0"));
+        Assert.False(_vm.SelfFailedLately("1.4.1")); // eine neue Version darf es gleich versuchen
+        _vm.Settings.History[0].At = DateTime.Now.AddDays(-2);
+        Assert.False(_vm.SelfFailedLately("1.4.0"));
+    }
+
+    [Theory]
+    [InlineData(AdminPhase.Installing, "1.4.0", 10, true)]
+    [InlineData(AdminPhase.Installing, "1.3.0", 10, false)] // hat geklappt
+    [InlineData(AdminPhase.Installing, "1.4.0", 0, false)]  // arbeitet noch
+    [InlineData(AdminPhase.Installing, "1.4.0", 3000, false)]
+    [InlineData(AdminPhase.Failed, "1.4.0", 10, false)]     // schon als Fehler gemeldet
+    public void OldVersionAfterTheSetupMeansFailed(AdminPhase phase, string version, int minutes, bool failed)
+    {
+        var now = DateTime.UtcNow;
+        Assert.Equal(failed, AdminBridge.SelfUpdateFailed(new AdminState { Phase = phase, Version = version, At = now.AddMinutes(-minutes) }, new Version(1, 3, 0), now));
+        Assert.False(AdminBridge.SelfUpdateFailed(null, new Version(1, 3, 0), now));
+    }
+
+    [Fact]
+    public void StartWhileQuittingTakesOver()
+    {
+        var name = "gu-test-" + Guid.NewGuid().ToString("N");
+        var first = new SingleInstance(default, name);
+        Assert.True(first.IsFirst);
+        // läuft normal: der zweite Start meldet sich nur
+        Assert.False(OnOtherThread(name));
+        first.StopListening();
+        bool took = false;
+        var t = new Thread(() => took = OnOtherThread(name));
+        t.Start();
+        Thread.Sleep(300); // speichert noch
+        first.Dispose();
+        t.Join();
+        Assert.True(took);
+    }
+
+    private static bool OnOtherThread(string name)
+    {
+        var first = false;
+        var t = new Thread(() =>
+        {
+            using var s = new SingleInstance(default, name);
+            first = s.IsFirst;
+        });
+        t.Start();
+        t.Join();
+        return first;
     }
 
     private static string L(string de, string en) => Core.Util.L.T(de, en);

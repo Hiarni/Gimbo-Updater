@@ -76,12 +76,16 @@ public partial class App : Application
                 Shutdown();
                 return;
             }
-            _single.OnShow(() => Dispatcher.Invoke(() => ShowWindow()));
+            _single.OnShow(() => Dispatcher.BeginInvoke(() =>
+            {
+                if (!Exiting) ShowWindow();
+            }));
             store = new SettingsStore();
             var first = !File.Exists(store.File);
             settings = store.Load();
             // beim ersten Start gleich mit Windows starten: ein Updater, der nicht läuft, findet nichts (abschaltbar)
             if (first) Autostart.Set(true);
+            else if (!Program.Portable && AdminBridge.ExeIsProtected(Environment.ProcessPath!)) Autostart.TakeOver();
         }
         else
         {
@@ -115,10 +119,12 @@ public partial class App : Application
 
         // still im Infobereich: Autostart und nach dem eigenen Update über die Admin-Aufgabe
         // (nur der Start des Wächters mit --tray; ein Klick aufs Symbol kurz danach soll das Fenster zeigen)
-        var selfUpdated = args.Contains("--tray") && AdminBridge.ReadStatus().TryGetValue(Catalog.SelfRepo, out var st)
+        AdminBridge.ReadStatus().TryGetValue(Catalog.SelfRepo, out var st);
+        if (AdminBridge.SelfUpdateFailed(st, Version, DateTime.UtcNow)) Vm.SelfUpdateFailed(st!);
+        var selfUpdated = args.Contains("--tray") && st is not null
                           && st.Phase == AdminPhase.Installing && st.Version == VersionText && DateTime.UtcNow - st.At < TimeSpan.FromMinutes(10);
-        if (selfUpdated) Toast.Notify("Ok", L.T("Gimbo Updater aktualisiert", "Gimbo Updater updated"), L.T($"Version {VersionText} läuft.", $"Version {VersionText} is running."));
-        else if (!args.Contains("--tray")) ShowWindow();
+        if (selfUpdated && settings.Notify) Toast.Notify("Ok", L.T("Gimbo Updater aktualisiert", "Gimbo Updater updated"), L.T($"Version {VersionText} läuft.", $"Version {VersionText} is running."));
+        if (!args.Contains("--tray")) ShowWindow();
         // erst wissen, ob die Admin-Aufgabe da ist, sonst würde „Automatisch“ Apps unter „Programme“ mit UAC-Abfrage installieren
         _ = FirstCheckAsync(admin);
     }
@@ -188,6 +194,7 @@ public partial class App : Application
     public static void Quit()
     {
         Exiting = true;
+        (Current as App)?._single?.StopListening(); // ein neuer Start wartet ab jetzt auf das Ende, statt sich auf dieses Fenster zu verlassen
         Current.MainWindow?.Close();
         Current.Shutdown();
     }
