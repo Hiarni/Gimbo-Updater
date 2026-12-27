@@ -114,7 +114,8 @@ public partial class App : Application
         Installer.Cleanup(MainViewModel.UserDownloads);
 
         // still im Infobereich: Autostart und nach dem eigenen Update über die Admin-Aufgabe
-        var selfUpdated = AdminBridge.ReadStatus().TryGetValue(Catalog.SelfRepo, out var st)
+        // (nur der Start des Wächters mit --tray; ein Klick aufs Symbol kurz danach soll das Fenster zeigen)
+        var selfUpdated = args.Contains("--tray") && AdminBridge.ReadStatus().TryGetValue(Catalog.SelfRepo, out var st)
                           && st.Phase == AdminPhase.Installing && st.Version == VersionText && DateTime.UtcNow - st.At < TimeSpan.FromMinutes(10);
         if (selfUpdated) Toast.Notify("Ok", L.T("Gimbo Updater aktualisiert", "Gimbo Updater updated"), L.T($"Version {VersionText} läuft.", $"Version {VersionText} is running."));
         else if (!args.Contains("--tray")) ShowWindow();
@@ -166,8 +167,12 @@ public partial class App : Application
     {
         if (Current.MainWindow is not MainWindow w) return;
         if (page is not null) w.ShowPage(page);
-        if (!w.IsVisible) w.Show();
-        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+        if (!w.IsVisible)
+        {
+            w.EnsureOnScreen();
+            w.Show();
+        }
+        if (w.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(w); // war es maximiert, wird es das wieder
         w.Activate();
         w.Topmost = true;
         w.Topmost = false;

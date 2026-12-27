@@ -1,5 +1,8 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace GimboUpdater.App;
 
@@ -71,11 +74,30 @@ public class TrayPane : Window
         w.Activate();
     }
 
+    private double _above;
+
     /// <summary>Über der Taskleiste, rechts unten wie die Karten von Windows; <paramref name="above"/> rückt nach oben (gestapelte Meldungen).</summary>
     protected void PlaceBottomRight(double above = 0)
     {
-        var area = SystemParameters.WorkArea;
-        Left = area.Right - ActualWidth;
-        Top = area.Bottom - ActualHeight - above;
+        _above = above;
+        // in Pixeln über Windows: WPF rechnet SystemParameters.WorkArea mit der Skalierung vom Programmstart, Left/Top mit der jetzigen
+        var h = new WindowInteropHelper(this).Handle;
+        if (h == IntPtr.Zero || System.Windows.Forms.Screen.PrimaryScreen is not { } screen) return;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        SetWindowPos(h, IntPtr.Zero, screen.WorkingArea.Right - (int)Math.Round(ActualWidth * dpi.DpiScaleX),
+            screen.WorkingArea.Bottom - (int)Math.Round((ActualHeight + above) * dpi.DpiScaleY), 0, 0, 0x0001 | 0x0004 | 0x0010); // NOSIZE, NOZORDER, NOACTIVATE
     }
+
+    /// <summary>Andere Skalierung, auch gleich nach dem Verschieben auf den Hauptbildschirm: mit der neuen Größe noch einmal ausrichten.</summary>
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!IsClosing) PlaceBottomRight(_above);
+        });
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
 }

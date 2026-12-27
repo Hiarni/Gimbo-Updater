@@ -47,6 +47,9 @@ public sealed class WindowPlace
     public double Width { get; set; }
     public double Height { get; set; }
     public bool Maximized { get; set; }
+
+    /// <summary>Lage in Bildschirmpunkten; ältere Fassungen speicherten sie geteilt durch die Skalierung.</summary>
+    public bool Pixels { get; set; }
 }
 
 public sealed class AppSettings

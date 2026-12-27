@@ -264,6 +264,7 @@
             <!-- Seitenleiste: mit Beschriftung 92 px breit, nur Symbole 64 px (MainViewModel.NavLabels) -->
             <Style x:Key="Nav" TargetType="RadioButton">
                 <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+                <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True" />
                 <Setter Property="Height" Value="62" />
                 <Setter Property="Margin" Value="0,0,0,2" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -365,6 +366,7 @@
 
             <Style x:Key="PageTab" TargetType="RadioButton">
                 <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+                <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True" />
                 <Setter Property="Foreground" Value="{StaticResource Text2}" />
                 <Setter Property="Margin" Value="0,0,26,0" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -862,7 +864,7 @@
                                 <ui:SymbolIcon FontSize="16" Symbol="Globe24" />
                             </Button>
                             <Button DockPanel.Dock="Right" Style="{StaticResource Round}" Command="{Binding Save.StartCommand}" IsEnabled="{Binding CanSave}"
-                                    ToolTip="{Binding Tip}" AutomationProperties.Name="{local:T 'Herunterladen', 'Download'}">
+                                    ToolTip="{Binding Tip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{local:T 'Herunterladen', 'Download'}">
                                 <ui:SymbolIcon FontSize="16" Symbol="ArrowDownload24" />
                             </Button>
                             <StackPanel VerticalAlignment="Center">

@@ -55,7 +55,7 @@
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Left" Margin="0,0,14,0" VerticalAlignment="Center" Style="{StaticResource Num}" FontSize="30" Text="{Binding CurrentCount}" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource Body}" FontSize="13" FontWeight="SemiBold" Text="{local:T 'Apps installiert und aktuell', 'apps installed and up to date'}" />
+                        <TextBlock Style="{StaticResource Body}" FontSize="13" FontWeight="SemiBold" x:Name="GoodText" />
                         <TextBlock x:Name="GoodSub" Style="{StaticResource Muted}" FontSize="12" />
                     </StackPanel>
                 </DockPanel>

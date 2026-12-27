@@ -47,7 +47,16 @@ public static class Wheel
 
     private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (e.Handled || sender is not ScrollViewer sv || sv.ScrollableHeight <= 0 || !InPixels(sv)) return;
+        if (e.Handled || sender is not ScrollViewer sv) return;
+        if (sv.ScrollableHeight <= 0)
+        {
+            // nichts zu scrollen: eine geschlossene Auswahl würde sonst durch ihre Einträge blättern und gleich speichern
+            for (var d = e.OriginalSource as DependencyObject; d is not null && !ReferenceEquals(d, sv); d = Parent(d))
+                if (d is ComboBox { IsDropDownOpen: false }) e.Handled = true;
+                else if (d is Popup or ComboBox) return;
+            return;
+        }
+        if (!InPixels(sv)) return;
         var up = e.Delta > 0;
 
         for (var d = e.OriginalSource as DependencyObject; d is not null && !ReferenceEquals(d, sv); d = Parent(d))

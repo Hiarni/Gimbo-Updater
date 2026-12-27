@@ -58,7 +58,8 @@
                 <Grid Height="76" DockPanel.Dock="Top">
                     <Image Width="36" Height="36" Source="/Assets/icon-256.png" RenderOptions.BitmapScalingMode="HighQuality" />
                 </Grid>
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,10">
+                <!-- Tab läuft von oben nach unten, obwohl der untere Teil hier zuerst steht -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,10" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
                     <Button x:Name="NavToggle" Width="40" Height="30" Margin="0,0,0,6" Style="{StaticResource Ghost}" Padding="0" Background="Transparent" BorderBrush="Transparent"
                             Command="{Binding ToggleNavCommand}" ToolTipService.Placement="Right">
                         <Button.Resources>
@@ -77,7 +78,7 @@
                     <RadioButton Content="{local:T 'Beenden', 'Exit'}" Style="{StaticResource Nav}" GroupName="exit" Tag="{x:Static ui:SymbolRegular.Power24}" Click="OnExit"
                                  ToolTip="{local:T 'Gimbo Updater ganz beenden, auch im Infobereich', 'Exit Gimbo Updater completely, including the notification area'}" />
                 </StackPanel>
-                <StackPanel>
+                <StackPanel KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
                     <Grid>
                         <RadioButton x:Name="NavHome" Content="{local:T 'Übersicht', 'Overview'}" Style="{StaticResource Nav}" Tag="{x:Static ui:SymbolRegular.Home24}" Checked="OnNav" />
                         <Border MinWidth="17" Height="17" Margin="26,6,0,0" Padding="4,0" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"
@@ -184,7 +185,7 @@
 
                 <StackPanel Grid.Column="2" VerticalAlignment="Top" Orientation="Horizontal">
                     <Button Click="OnMinimize" Content="&#xE921;" Style="{StaticResource Caption}" AutomationProperties.Name="{local:T 'Minimieren', 'Minimize'}" />
-                    <Button x:Name="MaxButton" Click="OnMaximize" Content="&#xE922;" Style="{StaticResource Caption}" AutomationProperties.Name="{local:T 'Maximieren', 'Maximize'}" />
+                    <Button x:Name="MaxButton" Click="OnMaximize" Content="&#xE922;" Style="{StaticResource Caption}" />
                     <Button Click="OnClose" Content="&#xE8BB;" Style="{StaticResource CaptionClose}" AutomationProperties.Name="{local:T 'Schließen', 'Close'}"
                             ToolTip="{local:T 'Schließen, Gimbo Updater bleibt im Infobereich', 'Close, Gimbo Updater stays in the notification area'}" />
                 </StackPanel>

@@ -32,6 +32,7 @@ public partial class Flyout : TrayPane
         if (UpdateList.ItemsSource is not List<ViewModels.AppItem> old || !old.SequenceEqual(list)) UpdateList.ItemsSource = list;
         UpdatePart.Visibility = Vis(list.Count > 0);
         GoodPart.Visibility = Vis(list.Count == 0);
+        GoodText.Text = vm.CurrentCount == 1 ? L.T("App installiert und aktuell", "app installed and up to date") : L.T("Apps installiert und aktuell", "apps installed and up to date");
         GoodSub.Text = vm.CheckError is { Length: > 0 } error ? error : vm.IsChecking ? L.T("Sucht nach Updates …", "Checking for updates …")
             : vm.Settings.LastCheck is { } t ? L.T($"Geprüft {ViewModels.MainViewModel.When(t)}", $"Checked {ViewModels.MainViewModel.When(t)}") : L.T("Noch nicht geprüft", "Not checked yet");
         var more = vm.Updates.Count - list.Count;

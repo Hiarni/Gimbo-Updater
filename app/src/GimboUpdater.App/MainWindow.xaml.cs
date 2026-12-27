@@ -1,6 +1,8 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using GimboUpdater.App.ViewModels;
 using GimboUpdater.Core.Settings;
@@ -62,6 +64,7 @@ public partial class MainWindow : Window
         // WindowChrome ragt maximiert über den Bildschirmrand hinaus: Rand ausgleichen
         Root.Margin = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
         MaxButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        System.Windows.Automation.AutomationProperties.SetName(MaxButton, WindowState == WindowState.Maximized ? L.T("Verkleinern", "Restore") : L.T("Maximieren", "Maximize"));
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -85,7 +88,12 @@ public partial class MainWindow : Window
     private WindowPlace CurrentPlace()
     {
         var r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-        return new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, Maximized = WindowState == WindowState.Maximized };
+        var dpi = VisualTreeHelper.GetDpi(this);
+        return new WindowPlace
+        {
+            Left = r.Left * dpi.DpiScaleX, Top = r.Top * dpi.DpiScaleY, Width = r.Width * dpi.DpiScaleX, Height = r.Height * dpi.DpiScaleY,
+            Maximized = WindowState == WindowState.Maximized, Pixels = true,
+        };
     }
 
     // kleine Laptops oder hohe Skalierung: nie größer als der Bildschirm starten
@@ -98,19 +106,40 @@ public partial class MainWindow : Window
         Height = Math.Min(Height, area.Height);
     }
 
-    // shortcut: prüft nur gegen die Fläche aller Bildschirme zusammen; reicht für abgesteckte Zweitbildschirme.
+    /// <summary>In Bildschirmpunkten, sobald es das Fenster gibt: Left/Top rechnet WPF vorher mit der Skalierung des Hauptbildschirms.</summary>
     private void RestorePlace(WindowPlace? p)
     {
         if (p is null || !double.IsFinite(p.Left) || !double.IsFinite(p.Top) || !(p.Width > 0) || !(p.Height > 0)) return;
-        var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-        if (!screen.IntersectsWith(new Rect(p.Left + 40, p.Top, Math.Max(1, p.Width - 80), 32))) return;
+        var old = p.Pixels ? 1 : VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var r = new Rect(p.Left * old, p.Top * old, p.Width * old, p.Height * old);
+        if (!OnScreen(r)) return;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = p.Left;
-        Top = p.Top;
-        Width = Math.Max(MinWidth, p.Width);
-        Height = Math.Max(MinHeight, p.Height);
-        if (p.Maximized) WindowState = WindowState.Maximized;
+        SourceInitialized += (_, _) =>
+        {
+            // zweimal: beim Wechsel auf einen anders skalierten Bildschirm ändert Windows dazwischen die Größe
+            for (var i = 0; i < 2; i++)
+                SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, (int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, 0x0004 | 0x0010); // NOZORDER, NOACTIVATE
+            if (p.Maximized) WindowState = WindowState.Maximized;
+        };
     }
+
+    /// <summary>Titelleiste (in Bildschirmpunkten) auf einem angeschlossenen Bildschirm zu fassen?</summary>
+    private static bool OnScreen(Rect r)
+    {
+        var title = new System.Drawing.Rectangle((int)r.X + 40, (int)r.Y, Math.Max(1, (int)r.Width - 80), 32);
+        return System.Windows.Forms.Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(title));
+    }
+
+    /// <summary>Vor dem Zeigen aus dem Infobereich: der Bildschirm kann inzwischen abgesteckt sein.</summary>
+    public void EnsureOnScreen()
+    {
+        if (new WindowInteropHelper(this).Handle == IntPtr.Zero) return; // noch nie gezeigt: RestorePlace hat geprüft
+        var p = CurrentPlace();
+        if (!OnScreen(new Rect(p.Left, p.Top, p.Width, p.Height))) ResetPlace();
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
 
     /// <summary>Ursprüngliche Größe, mittig auf dem Bildschirm des Fensters, nicht maximiert.</summary>
     public void ResetPlace()

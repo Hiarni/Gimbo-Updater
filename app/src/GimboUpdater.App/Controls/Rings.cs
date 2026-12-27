@@ -109,9 +109,6 @@ public sealed class Meter : FrameworkElement
     public static readonly DependencyProperty FillProperty = DependencyProperty.Register(nameof(Fill), typeof(Brush), typeof(Meter),
         new FrameworkPropertyMetadata(Brushes.SteelBlue, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    public static readonly DependencyProperty MarkProperty = DependencyProperty.Register(nameof(Mark), typeof(double), typeof(Meter),
-        new FrameworkPropertyMetadata(double.NaN, FrameworkPropertyMetadataOptions.AffectsRender));
-
     /// <summary>0 … 1 (Anteil an der Breite).</summary>
     public double Value
     {
@@ -123,13 +120,6 @@ public sealed class Meter : FrameworkElement
     {
         get => (Brush)GetValue(FillProperty);
         set => SetValue(FillProperty, value);
-    }
-
-    /// <summary>Senkrechte Markierung (z. B. Referenz-PC), 0 … 1; NaN = keine.</summary>
-    public double Mark
-    {
-        get => (double)GetValue(MarkProperty);
-        set => SetValue(MarkProperty, value);
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -144,11 +134,6 @@ public sealed class Meter : FrameworkElement
             // ein Verlauf (z. B. AccentGrad) bleibt einer; eine Vollfarbe läuft von halbdurchsichtig nach voll
             Brush g = Fill is GradientBrush grad ? grad : new LinearGradientBrush(Paint.WithAlpha(Paint.ColorOf(Fill), 0x99), Paint.ColorOf(Fill), 0);
             dc.DrawRoundedRectangle(g, null, new Rect(0, 0, Math.Max(h, w * v), h), r, r);
-        }
-        if (!double.IsNaN(Mark))
-        {
-            double x = Math.Round(w * Math.Clamp(Mark, 0, 1)) + 0.5;
-            dc.DrawLine(Paint.Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0xFF, 0xFF, 0xFF)), 1.5), new Point(x, -3), new Point(x, h + 3));
         }
     }
 }
