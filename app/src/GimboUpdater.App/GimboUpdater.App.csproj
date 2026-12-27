@@ -54,6 +54,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="GimboUpdater.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\GimboUpdater.Core\GimboUpdater.Core.csproj" />
   </ItemGroup>
 

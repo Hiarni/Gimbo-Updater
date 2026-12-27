@@ -11,6 +11,14 @@ namespace GimboUpdater.App.ViewModels;
 public sealed partial class SaveJob(HttpClient http, string owner, string repo, Func<ReleaseAsset?> asset, Action<SaveJob> finished) : ObservableObject
 {
     private CancellationTokenSource? _cancel;
+    private Task _load = Task.CompletedTask;
+
+    /// <summary>Beim Beenden: abbrechen; die Aufgabe endet, sobald die angefangene Datei gelöscht ist (ohne den UI-Thread zu brauchen).</summary>
+    public Task Abort()
+    {
+        _cancel?.Cancel();
+        return _load;
+    }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNote))]
     private bool _busy;
@@ -43,13 +51,15 @@ public sealed partial class SaveJob(HttpClient http, string owner, string repo, 
         _cancel = new CancellationTokenSource();
         try
         {
-            var path = await FileSaver.SaveAsync(http, owner, repo, a, FileSaver.DownloadsFolder,
+            var load = FileSaver.SaveAsync(http, owner, repo, a, FileSaver.DownloadsFolder,
                 new Progress<(long Done, long Total)>(p =>
                 {
                     Progress = p.Total > 0 ? (double)p.Done / p.Total : 0;
                     Note = L.T($"wird geladen … {Installer.SizeText(p.Done)} von {Installer.SizeText(p.Total)}",
                                $"downloading … {Installer.SizeText(p.Done)} of {Installer.SizeText(p.Total)}");
                 }), _cancel.Token);
+            _load = load;
+            var path = await load;
             Path = path;
             Note = L.T($"In Downloads gespeichert: {System.IO.Path.GetFileName(path)}", $"Saved to Downloads: {System.IO.Path.GetFileName(path)}")
                    + (a.Signed ? "" : L.T(" · nicht signiert", " · not signed"));

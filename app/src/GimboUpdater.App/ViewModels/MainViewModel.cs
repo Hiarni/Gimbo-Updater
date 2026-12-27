@@ -45,6 +45,12 @@ public sealed partial class MainViewModel : ObservableObject
         {
             _timer.Tick += async (_, _) =>
             {
+                // „heute 14:00“ stimmt nach Mitternacht nicht mehr
+                if (_day != DateTime.Today)
+                {
+                    _day = DateTime.Today;
+                    Regroup();
+                }
                 // nicht überlappen: hängt eine Installation, stapeln sich sonst jede Minute neue Aufträge dahinter
                 if (_ticking) return;
                 _ticking = true;
@@ -62,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private bool _ticking;
+    private DateTime _day = DateTime.Today;
 
     /// <summary>GitHub-Limit: erst ab dieser Zeit wieder von selbst prüfen.</summary>
     private DateTimeOffset? _limitUntil;
@@ -89,6 +96,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Zum Melden über dem Infobereich: Art (New, Ok, Error), Titel, Text.</summary>
     public event Action<string, string, string>? Announce;
 
+    private IEnumerable<SaveJob> SaveJobs => Items.Select(i => i.Portable).Concat(ExtraItems.Select(e => e.Save));
+
     [ObservableProperty]
     private bool _isChecking;
 
@@ -104,6 +113,7 @@ public sealed partial class MainViewModel : ObservableObject
     public int UpdateCount => Updates.Count(i => i.State is ItemState.Update or ItemState.Waiting or ItemState.Failed);
     public int InstalledCount => Items.Count(i => i.IsInstalled);
     public int CurrentCount => Items.Count(i => i.IsInstalled && i.State == ItemState.Current);
+    private int UncheckedCount => Items.Count(i => i.IsInstalled && i.State == ItemState.Unknown);
     public int MissingCount => Items.Count(i => !i.IsInstalled && !i.Info.IsSelf);
     public bool HasUpdates => UpdateCount > 0;
     public bool CanUpdateAll => HasUpdates && Busy is null;
@@ -145,7 +155,8 @@ public sealed partial class MainViewModel : ObservableObject
         : IsChecking ? L.T("Sucht nach Updates …", "Checking for updates …")
         : UpdateCount switch
         {
-            0 when InstalledCount > 0 && CurrentCount == 0 => L.T("Noch nicht geprüft", "Not checked yet"),
+            0 when InstalledCount > 0 && UncheckedCount == InstalledCount => L.T("Noch nicht geprüft", "Not checked yet"),
+            0 when UncheckedCount is > 0 and var open => open == 1 ? L.T("1 App nicht geprüft", "1 app not checked") : L.T($"{open} Apps nicht geprüft", $"{open} apps not checked"),
             0 => L.T("Alles aktuell", "Everything up to date"),
             1 => L.T("1 Update verfügbar", "1 update available"),
             var n => L.T($"{n} Updates verfügbar", $"{n} updates available"),
@@ -252,14 +263,23 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task TickAsync()
     {
         // wartende Apps: geschlossen? dann jetzt installieren
+        DropWaiting();
         foreach (var i in Items.Where(i => i.State == ItemState.Waiting).ToList())
         {
-            if (!i.UserWait && !Quiet(i)) i.Settle(); // ohne Admin-Aufgabe nicht von selbst mit UAC: zurück zum Klicken
-            else if (!Running.Is(i.Info, i.Installed) && (i.RetryAt is null || DateTime.Now >= i.RetryAt)) await InstallAsync(i, force: false, automatic: true);
+            if (i.State == ItemState.Waiting && !Running.Is(i.Info, i.Installed) && (i.RetryAt is null || DateTime.Now >= i.RetryAt)) await InstallAsync(i, force: false, automatic: true);
         }
         if (Settings.Mode == UpdateMode.Off || IsChecking || _limitUntil > DateTimeOffset.Now) return;
         if (Settings.LastCheck is null || DateTime.Now - Settings.LastCheck.Value >= TimeSpan.FromHours(Settings.CheckHours))
             await CheckAsync();
+    }
+
+    /// <summary>
+    /// Automatisch vorgemerkte Updates zurück zum Klicken, wenn sie nicht mehr von selbst laufen sollen: Regel geändert („Aus“, „Nur Hinweis“,
+    /// „Ignorieren“) oder ohne Admin-Aufgabe nur noch mit UAC-Abfrage möglich.
+    /// </summary>
+    private void DropWaiting()
+    {
+        foreach (var i in Items.Where(i => i.State == ItemState.Waiting && !i.UserWait && (!Quiet(i) || Settings.Effective(i.Repo) != UpdateMode.Auto)).ToList()) i.Settle();
     }
 
     [RelayCommand]
@@ -268,6 +288,7 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task CheckAsync()
     {
         if (IsChecking || _demo) return;
+        _checkDone = _checkTotal = 0; // vor IsChecking: das meldet schon den Fortschritt
         IsChecking = true;
         CheckError = null;
         try
@@ -277,7 +298,6 @@ public sealed partial class MainViewModel : ObservableObject
             var targets = Items.Where(i => i.IsInstalled || Settings.ShowAvailable).ToList();
             string? limit = null;
             int offline = 0;
-            _checkDone = 0;
             _checkTotal = targets.Count + (Settings.ShowAvailable ? ExtraItems.Count : 0);
             // einige zugleich statt nacheinander: sonst steht ein Update erst nach vielen Sekunden oben
             using var gate = new SemaphoreSlim(6);
@@ -393,7 +413,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (i.Info.IsSelf) continue; // das Programm selbst zuletzt
             await InstallAsync(i, force: false, automatic: true);
         }
-        if (Settings.Effective(Self.Repo) == UpdateMode.Auto && Self.HasUpdate && Self.Release!.Signed && !Self.IsBusy && Busy is null && Quiet(Self))
+        if (Settings.Effective(Self.Repo) == UpdateMode.Auto && Self.HasUpdate && !Skipped(Self) && Self.Release!.Signed && !Self.IsBusy && Busy is null && !SaveJobs.Any(j => j.Busy) && Quiet(Self))
             await InstallAsync(Self, force: true, automatic: true);
     }
 
@@ -403,8 +423,8 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task UpdateAll()
     {
         foreach (var i in Updates.Where(i => i.State is ItemState.Update or ItemState.Waiting or ItemState.Failed && i.HasUpdate && !i.Info.IsSelf).ToList())
-            await InstallAsync(i, force: true);
-        if (Self.HasUpdate) await InstallAsync(Self, force: true);
+            if (!Skipped(i)) await InstallAsync(i, force: true); // auch erst übersprungen, während die davor laufen
+        if (Self.HasUpdate && !Skipped(Self)) await InstallAsync(Self, force: true);
     }
 
     /// <summary>Update einer installierten App. Ohne <paramref name="force"/> wartet sie, solange die App läuft.</summary>
@@ -426,10 +446,20 @@ public sealed partial class MainViewModel : ObservableObject
         {
             // inzwischen schon erledigt (zweiter Klick, Zeitgeber)?
             if (item.IsBusy || automatic && item.RetryAt > DateTime.Now) return;
+            // in der Schlange übersprungen, ignoriert oder nicht mehr automatisch?
+            if (automatic && (Skipped(item) || !item.UserWait && Settings.Effective(item.Repo) != UpdateMode.Auto)) return;
             if (Detector.Find(item.Info) is { } fresh && fresh.Version >= release.Version)
             {
                 item.Installed = fresh;
                 item.Settle();
+                return;
+            }
+            // während des Wartens auf eine andere Installation geöffnet oder geschlossen?
+            running = Running.Is(item.Info, inst);
+            if (running && !force && !item.Info.IsSelf)
+            {
+                item.State = ItemState.Waiting;
+                item.RetryAt = null;
                 return;
             }
             item.Error = null;
@@ -452,23 +482,17 @@ public sealed partial class MainViewModel : ObservableObject
             else if (viaTask) await ViaTaskAsync(item);
             else await DirectAsync(item, release, elevate: inst.PerMachine);
             // eigenes Update: das Setup ersetzt gleich dieses Programm. Über die Aufgabe beendet es sich selbst (das Setup als SYSTEM
-            // erreicht es nicht), der Wächter startet danach die neue Fassung; per UAC schließt und startet das Setup es selbst.
-            if (item.Info.IsSelf && item.State == ItemState.Installing && item.Error is null)
+            // erreicht es nicht), der Wächter startet danach die neue Fassung; per UAC schließt und startet das Setup es selbst. Kommt
+            // es dort bis hierher, läuft eine portable Kopie woanders: die bleibt offen und zeigt den neuen Stand.
+            if (viaTask && item.Info.IsSelf && item.State == ItemState.Installing && item.Error is null)
             {
-                if (viaTask)
-                {
-                    RestartWhenInstalled(item.Info, release.VersionText);
-                    App.Quit();
-                }
+                RestartWhenInstalled(item.Info, release.VersionText);
+                App.Quit();
                 return;
             }
             item.Installed = Detector.Find(item.Info);
             var ok = item.Installed is { } now && now.Version >= release.Version;
-            if (ok)
-            {
-                if (item.RestartAfter) item.OpenCommand.Execute(null);
-                item.Settle(done: true);
-            }
+            if (ok) item.Settle(done: true);
             else if (item.State != ItemState.Waiting)
             {
                 item.State = ItemState.Failed;
@@ -496,6 +520,9 @@ public sealed partial class MainViewModel : ObservableObject
         {
             item.Cancel = null;
             item.UserWait = item.State == ItemState.Waiting && userWait;
+            // für das Update geschlossen: wieder starten, auch wenn es nicht geklappt hat
+            if (item.RestartAfter && !Running.Is(item.Info, item.Installed)) item.OpenCommand.Execute(null);
+            item.RestartAfter = false;
             item.Refresh();
             _installLock.Release();
             Regroup();
@@ -508,10 +535,18 @@ public sealed partial class MainViewModel : ObservableObject
     {
         item.Cancel = new CancellationTokenSource();
         item.ProgressText = "";
+        item.Progress = 0;
         item.State = ItemState.Downloading;
         var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
             new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
         item.Cancel = null;
+        // während des Ladens geöffnet? Das Setup würde sie samt offener Arbeit schließen: warten, das geladene Setup wird wiederverwendet
+        if (!item.Info.IsSelf && !item.RestartAfter && Running.Is(item.Info, item.Installed))
+        {
+            item.State = ItemState.Waiting;
+            item.RetryAt = null;
+            return;
+        }
         item.ProgressText = "";
         item.State = ItemState.Installing;
         // mit UAC (Programme): Datei bis zum Start gesperrt, Zeitlimit wie beim stillen Setup
@@ -551,6 +586,7 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task ViaTaskAsync(AppItem item)
     {
         var since = DateTime.UtcNow;
+        item.Progress = 0;
         item.State = ItemState.Downloading;
         item.ProgressText = L.T("wartet auf die Admin-Aufgabe …", "waiting for the admin task …");
         AdminBridge.Request(new AdminRequest { Apps = [item.Repo], German = L.German });
@@ -627,6 +663,7 @@ public sealed partial class MainViewModel : ObservableObject
             item.Declined = false;
             item.Cancel = new CancellationTokenSource();
             item.ProgressText = "";
+            item.Progress = 0;
             item.State = ItemState.Downloading;
             var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
                 new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
@@ -681,6 +718,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Settings.For(item.Repo).Policy = policy;
         Save();
+        if (policy == AppPolicy.Ignore) Drop(item);
+        DropWaiting();
         Regroup();
         if (policy == AppPolicy.Auto) _ = AutoInstallAsync();
     }
@@ -690,7 +729,14 @@ public sealed partial class MainViewModel : ObservableObject
         if (item.Release is null) return;
         Settings.For(item.Repo).SkipVersion = item.Release.VersionText;
         Save();
+        Drop(item);
         Regroup();
+    }
+
+    /// <summary>Wartet oder fehlgeschlagen: zurück auf „Update“, nur so greifen Überspringen und Ignorieren (<see cref="Skipped"/>).</summary>
+    private static void Drop(AppItem item)
+    {
+        if (item.State is ItemState.Waiting or ItemState.Failed) item.Settle();
     }
 
     // ---------- Einstellungen
@@ -704,7 +750,8 @@ public sealed partial class MainViewModel : ObservableObject
             Settings.Mode = value;
             Save();
             OnPropertyChanged();
-            Summary();
+            DropWaiting();
+            Regroup();
             if (value == UpdateMode.Auto) _ = AutoInstallAsync();
         }
     }
@@ -831,6 +878,9 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
         AdminReady = AdminPossible && await Task.Run(AdminBridge.IsRegistered);
+        // hängt an Self.Installed, das erst nach dem Aufbau des Fensters feststeht: sonst bleibt „Einrichten“ verborgen
+        OnPropertyChanged(nameof(AdminPossible));
+        OnPropertyChanged(nameof(AdminText));
     }
 
     [RelayCommand]
@@ -938,6 +988,8 @@ public sealed partial class MainViewModel : ObservableObject
     public void Shutdown()
     {
         _timer.Stop();
+        // laufende Downloads abbrechen und kurz warten, sonst bleibt ihre .part-Datei im Ordner „Downloads“ liegen
+        try { Task.WaitAll(SaveJobs.Select(j => j.Abort()).ToArray(), 3000); } catch (AggregateException) { }
         Save();
         _store.SaveCache(_client.Cache);
     }
