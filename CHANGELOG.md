@@ -12,6 +12,17 @@
 
 </div>
 
+## 1.3.0
+
+- Ganz neue Oberfläche: dunkel, aufgeräumt und im selben Stil wie die neueren Gimbo-Apps
+- Neue Seite „Übersicht“: ein Ring zeigt, wie viele Apps aktuell sind, darunter alle Updates mit Gesamtgröße, der Bestand und die letzten Installationen
+- Seite „Apps“ mit Filter: alle, installiert, Updates, weitere für Windows und andere Geräte
+- Seitenleiste nach Wahl breit mit Beschriftung oder schmal nur mit Symbolen, umschaltbar mit einem Knopf in der Leiste oder in den Einstellungen
+- Karte und Menü im Infobereich neu gestaltet; Updates lassen sich dort direkt installieren, abbrechen und auf „Automatisch“ stellen
+- Neue Meldungen: Updates gleich aus der Meldung installieren, dazu eine Meldung, wenn ein Update fertig oder fehlgeschlagen ist
+- Fortschritt in der Titelleiste und am Symbol in der Taskleiste; ein laufender Download lässt sich in der Titelleiste abbrechen
+- Einstellungen in drei Reitern, mit dem ganzen Changelog zum Aufklappen und den Lizenzen der verwendeten Bausteine
+
 ## 1.2.2
 
 <details>

@@ -36,7 +36,7 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 
 1. Run the **setup** (recommended) from [Releases](../../releases/latest). Gimbo Updater starts and stays in the notification area from then on.
 2. The **Overview** shows how many apps are up to date, with every update below. All apps are under **Apps**.
-3. **Update** downloads, verifies and installs silently. If you would rather not click at all, switch to **Automatic** under **Settings**.
+3. **Update** downloads, verifies and installs silently. If you would rather not click at all, switch to **Automatic** under **Settings → Updates**.
 
 > If SmartScreen warns you: *More info* → *Run anyway*.
 

@@ -36,7 +36,7 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 
 1. **Setup** (empfohlen) aus [Releases](../../releases/latest) ausführen. Gimbo Updater startet und sitzt ab dann im Infobereich.
 2. Die **Übersicht** zeigt, wie viele Apps aktuell sind, und darunter jedes Update. Alle Apps stehen unter **Apps**.
-3. **Aktualisieren** lädt, prüft und installiert still. Wer nichts mehr anklicken will, stellt unter **Einstellungen** auf **Automatisch**.
+3. **Aktualisieren** lädt, prüft und installiert still. Wer nichts mehr anklicken will, stellt unter **Einstellungen → Updates** auf **Automatisch**.
 
 > Bei einer SmartScreen-Warnung: *Weitere Informationen* → *Trotzdem ausführen*.
 

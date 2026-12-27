@@ -121,7 +121,7 @@ internal static class Screenshots
         Set("Gimbo-Wall", "3.2.1", "3.2.1", 0, true);
         Set("Gimbo-Defragger", "3.0.4", "3.0.4", 0, true);
         Set("Gimbo-Air", "1.2.0", "1.2.0", 0, false);
-        Set("Gimbo-Updater", "1.2.2", "1.2.2", 0, true);
+        Set("Gimbo-Updater", App.VersionText, App.VersionText, 0, true);
         Set("Gimbo-Covery", null, "1.0.2", 0, true);
         Set("Gimbo-Audioman", null, "1.0.1", 0, false);
         Set("Gimbo-Locker", null, "1.1.0", 0, true);
@@ -148,7 +148,7 @@ internal static class Screenshots
 
     private static async Task Settle()
     {
-        await Task.Delay(400);
+        await Task.Delay(1000); // Aufklappen ist animiert
         await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 

@@ -12,6 +12,17 @@
 
 </div>
 
+## 1.3.0
+
+- All-new interface: dark, tidy and in the same style as the newer Gimbo apps
+- New “Overview” page: a ring shows how many apps are up to date, with every update and the total size, what is installed and the latest installations below
+- “Apps” page with a filter: all, installed, updates, more for Windows and other devices
+- Sidebar as you like it, wide with labels or narrow with icons only, switched with a button in the sidebar or in the settings
+- Card and menu in the notification area redesigned; install or cancel updates and switch to “Automatic” right there
+- New notifications: install updates straight from the notification, plus one when an update is done or has failed
+- Progress in the title bar and on the taskbar icon, running downloads can be cancelled in the title bar
+- Settings in three tabs, with the full changelog to expand and the licenses of the components used
+
 ## 1.2.2
 
 <details>
