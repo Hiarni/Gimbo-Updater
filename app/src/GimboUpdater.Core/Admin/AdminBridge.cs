@@ -370,7 +370,7 @@ public static class AdminBridge
     {
         try
         {
-            using var p = Process.Start(new ProcessStartInfo("schtasks.exe", args)
+            using var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), args)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
