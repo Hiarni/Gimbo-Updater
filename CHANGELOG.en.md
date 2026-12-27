@@ -12,6 +12,19 @@
 
 </div>
 
+## 1.3.1
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Accessibility-8B5CF6?style=flat-square" alt="Accessibility"></picture> | “Exit” in the sidebar can now also be triggered with screen readers and other assistive tools and is announced as a button |
+
+</details>
+
 ## 1.3.0
 
 - All-new interface: dark, tidy and in the same style as the newer Gimbo apps

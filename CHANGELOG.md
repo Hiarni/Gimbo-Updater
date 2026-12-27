@@ -12,6 +12,19 @@
 
 </div>
 
+## 1.3.1
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Bedienung-8B5CF6?style=flat-square" alt="Bedienung"></picture> | „Beenden“ in der Seitenleiste lässt sich jetzt auch mit Vorleseprogrammen und anderen Bedienhilfen auslösen und wird als Schaltfläche angesagt |
+
+</details>
+
 ## 1.3.0
 
 - Ganz neue Oberfläche: dunkel, aufgeräumt und im selben Stil wie die neueren Gimbo-Apps
