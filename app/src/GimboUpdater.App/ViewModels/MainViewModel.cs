@@ -441,13 +441,15 @@ public sealed partial class MainViewModel : ObservableObject
             Regroup();
             return;
         }
+        var skipped = Skipped(item); // eine übersprungene Version darf man trotzdem anklicken
         await _installLock.WaitAsync();
         try
         {
             // inzwischen schon erledigt (zweiter Klick, Zeitgeber)?
             if (item.IsBusy || automatic && item.RetryAt > DateTime.Now) return;
             // in der Schlange übersprungen, ignoriert oder nicht mehr automatisch?
-            if (automatic && (Skipped(item) || !item.UserWait && Settings.Effective(item.Repo) != UpdateMode.Auto)) return;
+            if (Skipped(item) && (automatic || !skipped)) return;
+            if (automatic && !item.UserWait && Settings.Effective(item.Repo) != UpdateMode.Auto) return;
             if (Detector.Find(item.Info) is { } fresh && fresh.Version >= release.Version)
             {
                 item.Installed = fresh;
@@ -537,8 +539,17 @@ public sealed partial class MainViewModel : ObservableObject
         item.ProgressText = "";
         item.Progress = 0;
         item.State = ItemState.Downloading;
-        var setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
-            new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
+        string setup;
+        try
+        {
+            setup = await Installer.DownloadAsync(_http, item.Info, release, UserDownloads,
+                new Progress<(long Done, long Total)>(p => SetProgress(item, p.Done, p.Total)), item.Cancel.Token);
+        }
+        catch
+        {
+            item.RestartAfter = false; // das Setup lief nie: ist die App jetzt zu, hat sie der Benutzer selbst geschlossen
+            throw;
+        }
         item.Cancel = null;
         // während des Ladens geöffnet? Das Setup würde sie samt offener Arbeit schließen: warten, das geladene Setup wird wiederverwendet
         if (!item.Info.IsSelf && !item.RestartAfter && Running.Is(item.Info, item.Installed))

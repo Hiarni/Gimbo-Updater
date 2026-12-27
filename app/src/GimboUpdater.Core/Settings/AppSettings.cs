@@ -148,7 +148,7 @@ public sealed class SettingsStore
             {
                 return action();
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 6)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 10)
             {
                 Thread.Sleep(100);
             }
