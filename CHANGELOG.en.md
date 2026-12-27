@@ -23,6 +23,37 @@
 - Progress in the title bar and on the taskbar icon, running downloads can be cancelled in the title bar
 - Settings in three tabs, with the full changelog to expand and the licenses of the components used
 
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-21.svg" alt="21 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Skip, ignore and “Off” now also apply to updates already waiting for an app to close or standing in the queue |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | If you open an app while its update is downloading, it is no longer closed: the update waits until you are done |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | An uninstalled app no longer comes back through a waiting update |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | If an app was closed for its update, it now starts again even when the update failed |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | If updating Gimbo Updater itself fails, you are told about it, and it no longer tries again every few minutes |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | “Update all” leaves out a skipped version of Gimbo Updater |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | The portable version no longer gets stuck at “installing” after updating the installed Gimbo Updater |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | If apps could not be checked, it says so instead of “Everything up to date” |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | An update published just moments ago is no longer missed |
+| <picture><img src="https://img.shields.io/badge/Downloads-F59E0B?style=flat-square" alt="Downloads"></picture> | If the connection drops (switching Wi-Fi, sleep), the download ends with a message after a minute and no longer blocks anything |
+| <picture><img src="https://img.shields.io/badge/Downloads-F59E0B?style=flat-square" alt="Downloads"></picture> | Quitting during a download no longer leaves a partial file in “Downloads” |
+| <picture><img src="https://img.shields.io/badge/Window-8B5CF6?style=flat-square" alt="Window"></picture> | The window never opens on a disconnected display again and remembers its place on displays with different scaling |
+| <picture><img src="https://img.shields.io/badge/Window-8B5CF6?style=flat-square" alt="Window"></picture> | Maximized, then minimized: the window comes back maximized from the notification area |
+| <picture><img src="https://img.shields.io/badge/Notification_area-EC4899?style=flat-square" alt="Notification area"></picture> | Card and notifications sit correctly above the taskbar after the scaling has changed |
+| <picture><img src="https://img.shields.io/badge/Notification_area-EC4899?style=flat-square" alt="Notification area"></picture> | Shortly after a self-update, starting the app opens the window again, and restarting right after “Quit” no longer fails |
+| <picture><img src="https://img.shields.io/badge/Settings-14B8A6?style=flat-square" alt="Settings"></picture> | The “Set up” button for updates without asking shows up again when it is needed |
+| <picture><img src="https://img.shields.io/badge/Settings-14B8A6?style=flat-square" alt="Settings"></picture> | No settings are lost anymore when the settings file is briefly locked (virus scanner, backup) |
+| <picture><img src="https://img.shields.io/badge/Settings-14B8A6?style=flat-square" alt="Settings"></picture> | The mouse wheel no longer changes a selection when the page has nothing to scroll |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Used the portable version first, then installed: Windows now starts the installed one |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Uninstalling works while Gimbo Updater is running in the notification area and leaves no files behind |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Setups only start from the exact place where they were verified, and the setup with administrator rights no longer loads anything foreign |
+
+</details>
+
 ## 1.2.2
 
 <details>

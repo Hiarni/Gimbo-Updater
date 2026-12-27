@@ -23,6 +23,37 @@
 - Fortschritt in der Titelleiste und am Symbol in der Taskleiste; ein laufender Download lässt sich in der Titelleiste abbrechen
 - Einstellungen in drei Reitern, mit dem ganzen Changelog zum Aufklappen und den Lizenzen der verwendeten Bausteine
 
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-21.svg" alt="21 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Überspringen, Ignorieren und „Aus“ gelten jetzt auch für Updates, die schon auf das Schließen der App warten oder in der Schlange stehen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Öffnest du eine App, während ihr Update lädt, wird sie nicht mehr geschlossen: das Update wartet, bis du fertig bist |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Eine deinstallierte App kommt nicht mehr über ein wartendes Update zurück |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Wurde eine App für das Update geschlossen, startet sie danach auch wieder, wenn das Update nicht geklappt hat |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Scheitert das Update von Gimbo Updater selbst, wird das gemeldet und nicht alle paar Minuten von vorn versucht |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | „Alle aktualisieren“ lässt eine übersprungene Version von Gimbo Updater aus |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Die portable Fassung bleibt nach dem Update des installierten Gimbo Updater nicht mehr bei „wird installiert“ stehen |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Konnten Apps nicht geprüft werden, steht das da, statt „Alles aktuell“ |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein eben erst veröffentlichtes Update wird nicht mehr übersehen |
+| <picture><img src="https://img.shields.io/badge/Downloads-F59E0B?style=flat-square" alt="Downloads"></picture> | Reißt die Verbindung ab (WLAN-Wechsel, Ruhezustand), endet der Download nach einer Minute mit einer Meldung und blockiert nichts mehr |
+| <picture><img src="https://img.shields.io/badge/Downloads-F59E0B?style=flat-square" alt="Downloads"></picture> | Beenden während eines Downloads lässt keine halbe Datei in „Downloads“ zurück |
+| <picture><img src="https://img.shields.io/badge/Fenster-8B5CF6?style=flat-square" alt="Fenster"></picture> | Das Fenster öffnet nie mehr auf einem abgesteckten Bildschirm und merkt sich seinen Platz auch bei verschieden skalierten Bildschirmen |
+| <picture><img src="https://img.shields.io/badge/Fenster-8B5CF6?style=flat-square" alt="Fenster"></picture> | Maximiert und minimiert: das Fenster kommt aus dem Infobereich wieder maximiert zurück |
+| <picture><img src="https://img.shields.io/badge/Infobereich-EC4899?style=flat-square" alt="Infobereich"></picture> | Karte und Meldungen sitzen auch nach geänderter Skalierung richtig über der Taskleiste |
+| <picture><img src="https://img.shields.io/badge/Infobereich-EC4899?style=flat-square" alt="Infobereich"></picture> | Kurz nach dem Selbst-Update öffnet ein Klick auf das Programm wieder das Fenster, und ein Neustart gleich nach „Beenden“ geht nicht verloren |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-14B8A6?style=flat-square" alt="Einstellungen"></picture> | Der Knopf „Einrichten“ für Updates ohne Nachfrage erscheint wieder, wenn er gebraucht wird |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-14B8A6?style=flat-square" alt="Einstellungen"></picture> | Ist die Einstellungsdatei kurz gesperrt (Virenscanner, Sicherung), gehen keine Einstellungen mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-14B8A6?style=flat-square" alt="Einstellungen"></picture> | Das Mausrad ändert keine Auswahl mehr, wenn die Seite nichts zu scrollen hat |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Erst portabel benutzt, dann installiert: Windows startet jetzt die installierte Fassung |
+| <picture><img src="https://img.shields.io/badge/Setup-64748B?style=flat-square" alt="Setup"></picture> | Deinstallieren klappt auch, während Gimbo Updater im Infobereich läuft, und lässt keine Dateien zurück |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Setups starten nur noch von genau dem Ort, an dem sie geprüft wurden, und das Einrichten mit Adminrechten lädt nichts Fremdes mehr |
+
+</details>
+
 ## 1.2.2
 
 <details>
