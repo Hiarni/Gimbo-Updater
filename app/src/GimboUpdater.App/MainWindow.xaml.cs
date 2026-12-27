@@ -116,6 +116,12 @@ public partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         SourceInitialized += (_, _) =>
         {
+            // still im Infobereich gestartet und der Bildschirm seither abgesteckt
+            if (!OnScreen(r))
+            {
+                ResetPlace();
+                return;
+            }
             // zweimal: beim Wechsel auf einen anders skalierten Bildschirm ändert Windows dazwischen die Größe
             for (var i = 0; i < 2; i++)
                 SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, (int)r.X, (int)r.Y, (int)r.Width, (int)r.Height, 0x0004 | 0x0010); // NOZORDER, NOACTIVATE
@@ -145,7 +151,10 @@ public partial class MainWindow : Window
     public void ResetPlace()
     {
         WindowState = WindowState.Normal;
-        var screen = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).WorkingArea;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var screen = System.Windows.Forms.Screen.FromHandle(hwnd).WorkingArea;
+        // erst hinüber: ist der Bildschirm anders skaliert, gilt ab da dessen Skalierung
+        SetWindowPos(hwnd, IntPtr.Zero, screen.Left, screen.Top, 0, 0, 0x0001 | 0x0004 | 0x0010); // NOSIZE, NOZORDER, NOACTIVATE
         var dpi = VisualTreeHelper.GetDpi(this);
         double left = screen.Left / dpi.DpiScaleX, top = screen.Top / dpi.DpiScaleY, w = screen.Width / dpi.DpiScaleX, h = screen.Height / dpi.DpiScaleY;
         Width = Math.Min(DefaultWidth, w);
