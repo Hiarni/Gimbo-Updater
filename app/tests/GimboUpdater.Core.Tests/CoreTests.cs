@@ -406,7 +406,7 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task BrieflyLockedFileIsReadAndSavedLater()
+    public void BrieflyLockedFileIsReadAndSavedLater()
     {
         var dir = Path.Combine(Path.GetTempPath(), "gu-test-" + Guid.NewGuid().ToString("N")[..6]);
         try
@@ -414,20 +414,30 @@ public class SettingsTests
             var store = new SettingsStore(dir);
             store.Save(new AppSettings { Mode = UpdateMode.Off });
             // wie ein Virenscanner oder eine Sicherung: kurz ganz gesperrt
-            var fs = new FileStream(store.File, FileMode.Open, FileAccess.Read, FileShare.None);
-            var free = Task.Run(async () => { await Task.Delay(200); fs.Dispose(); });
+            var free = ReleaseSoon(new FileStream(store.File, FileMode.Open, FileAccess.Read, FileShare.None));
             Assert.Equal(UpdateMode.Off, store.Load().Mode);
-            await free;
-            fs = new FileStream(store.File, FileMode.Open, FileAccess.Read, FileShare.Read);
-            free = Task.Run(async () => { await Task.Delay(200); fs.Dispose(); });
+            free.Join();
+            free = ReleaseSoon(new FileStream(store.File, FileMode.Open, FileAccess.Read, FileShare.Read));
             store.Save(new AppSettings { Mode = UpdateMode.Auto });
-            await free;
+            free.Join();
             Assert.Equal(UpdateMode.Auto, store.Load().Mode);
         }
         finally
         {
             Directory.Delete(dir, true);
         }
+    }
+
+    /// <summary>Eigener Thread: auf dem Bau-Server sind die Pool-Threads mit anderen Tests belegt, eine Task gäbe die Datei zu spät frei.</summary>
+    private static Thread ReleaseSoon(FileStream fs)
+    {
+        var t = new Thread(() =>
+        {
+            Thread.Sleep(200);
+            fs.Dispose();
+        });
+        t.Start();
+        return t;
     }
 
     [Fact]
