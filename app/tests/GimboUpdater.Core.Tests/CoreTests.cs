@@ -482,7 +482,7 @@ public class AdminTests
         Directory.CreateDirectory(dir);
         try
         {
-            File.WriteAllText(Path.Combine(dir, "1.json"), """{ "Apps": ["Gimbo-Wall"], "Force": true }""");
+            File.WriteAllText(Path.Combine(dir, "1.json"), """{ "Apps": ["Gimbo-Wall"], "Force": true, "German": false }""");
             File.WriteAllText(Path.Combine(dir, "2.json"), "{ kaputt");
             File.WriteAllText(Path.Combine(dir, "3.json"), """{ "Apps": [" """ + new string('x', 5000) + """ "] }""");
             File.WriteAllText(Path.Combine(dir, "4.txt"), "bleibt");
@@ -491,12 +491,29 @@ public class AdminTests
 
             var r = Assert.Single(list);
             Assert.Equal(["Gimbo-Wall"], r.Apps);
+            Assert.False(r.German);
             Assert.Equal(["4.txt"], Directory.GetFiles(dir).Select(Path.GetFileName));
         }
         finally
         {
             Directory.Delete(root, true);
         }
+    }
+
+    /// <summary>An den Regeln selbst: der Test darunter läuft auf GitHub mit Adminrechten und könnte ohnehin alles anlegen.</summary>
+    [Fact]
+    public void UsersMayOnlyAddRequests()
+    {
+        var users = new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.BuiltinUsersSid, null);
+        System.Security.AccessControl.FileSystemRights Of(System.Security.AccessControl.DirectorySecurity acl) => acl
+            .GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier)).Cast<System.Security.AccessControl.FileSystemAccessRule>()
+            .Where(r => r.IdentityReference == users).Aggregate(default(System.Security.AccessControl.FileSystemRights), (a, r) => a | r.FileSystemRights);
+        const System.Security.AccessControl.FileSystemRights create = System.Security.AccessControl.FileSystemRights.CreateFiles;
+        const System.Security.AccessControl.FileSystemRights never = System.Security.AccessControl.FileSystemRights.Delete
+            | System.Security.AccessControl.FileSystemRights.DeleteSubdirectoriesAndFiles | System.Security.AccessControl.FileSystemRights.CreateDirectories
+            | System.Security.AccessControl.FileSystemRights.ChangePermissions | System.Security.AccessControl.FileSystemRights.TakeOwnership;
+        Assert.Equal(create, Of(AdminBridge.RequestAcl()) & (create | never));
+        Assert.Equal(default, Of(AdminBridge.DataAcl()) & (create | never));
     }
 
     [Fact]
@@ -862,6 +879,34 @@ public class ProxyTests
 
 public class RunningTests
 {
+    [Fact]
+    public void EndStopsOnlyTheSameExe()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        System.Diagnostics.Process Start(string dir)
+        {
+            var exe = Path.Combine(Directory.CreateDirectory(Path.Combine(root, dir)).FullName, "gimboendtest.exe");
+            File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), exe);
+            return System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-n 30 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
+        }
+        using var mine = Start("a");
+        using var other = Start("b");
+        try
+        {
+            Running.End(Path.Combine(root, "a", "gimboendtest.exe"));
+            Assert.True(mine.WaitForExit(2000));
+            Assert.False(other.HasExited);
+        }
+        finally
+        {
+            if (!mine.HasExited) mine.Kill();
+            if (!other.HasExited) other.Kill();
+            other.WaitForExit(5000);
+            for (var i = 0; i < 20 && Directory.Exists(root); i++)
+                try { Directory.Delete(root, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
+        }
+    }
+
     [Fact]
     public void CloseAsksAWindowAppToQuit()
     {

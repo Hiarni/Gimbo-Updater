@@ -33,6 +33,9 @@ public sealed class AdminState
 public sealed class AdminRequest
 {
     public List<string> Apps { get; set; } = [];
+
+    /// <summary>Sprache der Oberfläche für Fehlertexte; die Aufgabe kennt sonst nur die von Windows.</summary>
+    public bool? German { get; set; }
 }
 
 /// <summary>
@@ -118,8 +121,9 @@ public static class AdminBridge
             if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) return null;
             using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             if (fs.Length >= 4096) return null;
-            var apps = JsonSerializer.Deserialize<AdminRequest>(fs, Json)?.Apps?.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
-            return apps is { Count: > 0 } ? new AdminRequest { Apps = apps } : null;
+            var r = JsonSerializer.Deserialize<AdminRequest>(fs, Json);
+            var apps = r?.Apps?.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
+            return apps is { Count: > 0 } ? new AdminRequest { Apps = apps, German = r!.German } : null;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

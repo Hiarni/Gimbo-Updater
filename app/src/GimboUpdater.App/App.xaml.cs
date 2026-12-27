@@ -47,7 +47,11 @@ public partial class App : Application
         }
         if (args.Contains(AdminBridge.UnregisterArg))
         {
-            Shutdown(Try(AdminBridge.Unregister));
+            Shutdown(Try(() =>
+            {
+                Running.End(Environment.ProcessPath!); // beim Deinstallieren läuft das Programm meist im Infobereich
+                AdminBridge.Unregister();
+            }));
             return;
         }
 

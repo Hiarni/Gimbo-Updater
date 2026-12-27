@@ -30,6 +30,7 @@ public static class AdminRunner
             {
                 var requests = AdminBridge.TakeRequests();
                 if (requests.Count == 0) break;
+                if (requests[^1].German is { } german) L.Set(german ? UiLanguage.German : UiLanguage.English);
                 // gleich bestätigen: die Oberfläche erkennt daran, dass die Aufgabe den Auftrag angenommen hat
                 foreach (var repo in requests.SelectMany(r => r.Apps).Distinct(StringComparer.OrdinalIgnoreCase))
                     if (Catalog.Find(repo) is { } known) AdminBridge.WriteStatus(known.Repo, new AdminState { Phase = AdminPhase.Queued });
@@ -106,6 +107,12 @@ public static class AdminRunner
                     Set(AdminPhase.Installing);
                 return;
             }
+            // während des Ladens geöffnet? Das Setup würde sie schließen; das geladene Setup wird beim nächsten Mal wiederverwendet
+            if (Running.Is(app, inst))
+            {
+                Set(AdminPhase.Waiting);
+                return;
+            }
             Set(AdminPhase.Installing);
             var code = await Installer.RunSilentAsync(app, release, setup, ct);
             var now = Detector.Find(app);
@@ -116,7 +123,7 @@ public static class AdminRunner
         {
             Set(AdminPhase.Failed, ex.Kind == ReleaseError.RateLimit ? L.T("GitHub-Limit erreicht, später noch einmal.", "GitHub limit reached, try again later.") : ex.Message);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             Set(AdminPhase.Failed, ex.Message);
         }

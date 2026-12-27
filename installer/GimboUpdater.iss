@@ -85,6 +85,7 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{win}\explorer.exe"; Parameters: """{app}\{#AppExe}"""; Flags: nowait; Check: IsSelfUpdate
 
 [UninstallRun]
+; beendet auch das laufende Programm im Infobereich, sonst bleiben EXE und DLLs gesperrt liegen
 Filename: "{app}\{#AppExe}"; Parameters: "--unregister-task"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterTask"
 
 [UninstallDelete]
@@ -92,8 +93,8 @@ Type: filesandordirs; Name: "{app}\downloads"
 Type: files; Name: "{app}\status.json*"
 Type: files; Name: "{app}\task-*.xml"
 Type: filesandordirs; Name: "{commonappdata}\{#AppName}"
-; Reste von Ordnern, die das Einrichten beiseitegeschoben hat (die Aufgabe löscht fremde Bäume nicht rekursiv)
-Type: filesandordirs; Name: "{commonappdata}\{#AppName}.alt-*"
+; "{#AppName}.alt-*" daneben (vom Einrichten beiseitegeschoben, nicht leer) bleibt stehen: solche Ordner darf jeder Benutzer anlegen,
+; rekursives Löschen mit Adminrechten ließe sich darin über Verknüpfungen umlenken
 
 [Code]
 function IsSelfUpdate: Boolean;

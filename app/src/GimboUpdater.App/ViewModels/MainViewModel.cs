@@ -553,7 +553,7 @@ public sealed partial class MainViewModel : ObservableObject
         var since = DateTime.UtcNow;
         item.State = ItemState.Downloading;
         item.ProgressText = L.T("wartet auf die Admin-Aufgabe …", "waiting for the admin task …");
-        AdminBridge.Request(new AdminRequest { Apps = [item.Repo] });
+        AdminBridge.Request(new AdminRequest { Apps = [item.Repo], German = L.German });
         if (!await Task.Run(AdminBridge.Run))
         {
             AdminReady = false;

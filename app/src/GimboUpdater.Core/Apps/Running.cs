@@ -57,6 +57,25 @@ public static class Running
         return true;
     }
 
+    /// <summary>Beendet alle anderen Instanzen genau dieser EXE (Deinstallation); gleichnamige Programme in anderen Ordnern bleiben.</summary>
+    public static void End(string exe)
+    {
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+            using (p)
+            {
+                if (p.Id == Environment.ProcessId || !string.Equals(ImagePath(p.Id), exe, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    p.Kill();
+                    p.WaitForExit(5000);
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    // schon beendet
+                }
+            }
+    }
+
     public static string? ImagePath(int pid)
     {
         var h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);

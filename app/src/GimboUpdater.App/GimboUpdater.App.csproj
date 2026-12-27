@@ -22,6 +22,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WinForms nur für das Infobereich-Symbol -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- DOTNET_STARTUP_HOOKS aus dem Benutzerkonto lädt sonst beim Einrichten (mit Adminrechten) eine fremde DLL -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <!-- Eigener Einstieg (Program.cs); die portable Fassung (DLLs selbst entpackt) bekommt PORTABLE und lehnt die Admin-Aufgabe ab -->
