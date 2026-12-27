@@ -107,6 +107,11 @@ public static class AdminRunner
                     Set(AdminPhase.Installing);
                 return;
             }
+            if (Detector.Find(app) is not { PerMachine: true }) // während des Ladens deinstalliert: nicht wieder installieren
+            {
+                Set(AdminPhase.Failed, L.T("Nicht für alle Benutzer installiert.", "Not installed for all users."));
+                return;
+            }
             // während des Ladens geöffnet? Das Setup würde sie schließen; das geladene Setup wird beim nächsten Mal wiederverwendet
             if (Running.Is(app, inst))
             {

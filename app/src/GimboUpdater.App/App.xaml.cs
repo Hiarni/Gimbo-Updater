@@ -70,6 +70,8 @@ public partial class App : Application
         {
             // nach einem Update oder Sprachwechsel beendet sich die alte Fassung gerade noch
             _single = new SingleInstance(args.Contains("--restart") ? TimeSpan.FromSeconds(15) : default);
+            // auch als zweiter Start: gerade dann läuft oft noch die portable Fassung, die der Eintrag startet
+            if (!Program.Portable && AdminBridge.ExeIsProtected(Environment.ProcessPath!)) Autostart.TakeOver();
             if (!_single.IsFirst)
             {
                 _single.SignalFirst();
@@ -85,7 +87,6 @@ public partial class App : Application
             settings = store.Load();
             // beim ersten Start gleich mit Windows starten: ein Updater, der nicht läuft, findet nichts (abschaltbar)
             if (first) Autostart.Set(true);
-            else if (!Program.Portable && AdminBridge.ExeIsProtected(Environment.ProcessPath!)) Autostart.TakeOver();
         }
         else
         {

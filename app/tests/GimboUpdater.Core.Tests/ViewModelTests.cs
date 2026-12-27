@@ -97,14 +97,18 @@ public sealed class ViewModelTests : IDisposable
     {
         var said = new List<string>();
         _vm.Announce += (kind, _, _) => said.Add(kind);
-        var state = new AdminState { Phase = AdminPhase.Installing, Version = "1.4.0" };
+        var state = new AdminState { Phase = AdminPhase.Installing, Version = "1.4.0", At = DateTime.UtcNow.AddMinutes(-10) };
         Assert.False(_vm.SelfFailedLately("1.4.0"));
         _vm.SelfUpdateFailed(state);
         _vm.SelfUpdateFailed(state); // nächster Start am selben Tag
         Assert.Equal(["Error"], said);
         Assert.True(_vm.SelfFailedLately("1.4.0"));
         Assert.False(_vm.SelfFailedLately("1.4.1")); // eine neue Version darf es gleich versuchen
-        _vm.Settings.History[0].At = DateTime.Now.AddDays(-2);
+        // am selben Tag selbst noch einmal geklickt und wieder gescheitert: wieder melden
+        _vm.Settings.History[0].At = DateTime.Now.AddHours(-2);
+        _vm.SelfUpdateFailed(state);
+        Assert.Equal(["Error", "Error"], said);
+        foreach (var h in _vm.Settings.History) h.At = DateTime.Now.AddDays(-2);
         Assert.False(_vm.SelfFailedLately("1.4.0"));
     }
 

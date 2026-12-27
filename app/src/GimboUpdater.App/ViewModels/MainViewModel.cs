@@ -375,6 +375,9 @@ public sealed partial class MainViewModel : ObservableObject
             Regroup();
         }
         AnnounceNew();
+        // offline sucht der Zeitgeber jede Minute: nicht jedes Mal einen Download beginnen, der wieder scheitert und im Verlauf landet
+        // (im GitHub-Limit geht das Laden, und gesucht wird erst danach wieder)
+        if (CheckError is not null && !(_limitUntil > DateTimeOffset.Now)) return;
         if (Settings.Mode == UpdateMode.Auto || Items.Any(i => Settings.Effective(i.Repo) == UpdateMode.Auto)) await AutoInstallAsync();
     }
 
@@ -429,7 +432,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Beim Start: das eigene Update über die Admin-Aufgabe hat sich nicht durchgesetzt. Einmal festhalten und melden.</summary>
     public void SelfUpdateFailed(AdminState state)
     {
-        if (state.Version is not { } version || SelfFailedLately(version)) return;
+        if (state.Version is not { } version || Settings.History.Any(h => h.Repo == Self.Repo && h.Version == version && !h.Ok && h.At > state.At.ToLocalTime())) return;
         Settings.AddHistory(Self.Repo, version, false);
         Save();
         Regroup();
@@ -531,7 +534,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            item.State = ItemState.Update;
+            item.Settle(done: true);
         }
         catch (Exception ex)
         {
@@ -577,6 +580,13 @@ public sealed partial class MainViewModel : ObservableObject
             throw;
         }
         item.Cancel = null;
+        // während des Ladens deinstalliert? Dann nicht wieder installieren
+        if (Detector.Find(item.Info) is null)
+        {
+            item.Installed = null;
+            throw new OperationCanceledException();
+        }
+        item.RestartAfter &= Running.Is(item.Info, item.Installed); // inzwischen selbst geschlossen: danach nicht wieder starten
         // während des Ladens geöffnet? Das Setup würde sie samt offener Arbeit schließen: warten, das geladene Setup wird wiederverwendet
         if (!item.Info.IsSelf && !item.RestartAfter && Running.Is(item.Info, item.Installed))
         {
@@ -680,6 +690,7 @@ public sealed partial class MainViewModel : ObservableObject
                     return;
             }
         }
+        AdminBridge.Withdraw(request);
         item.Error = L.T("Die Admin-Aufgabe hat nicht geantwortet", "The admin task did not answer");
     }
 
