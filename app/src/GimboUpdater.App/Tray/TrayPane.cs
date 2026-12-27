@@ -1,16 +1,15 @@
-using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
-using System.Windows.Media;
 
 namespace GimboUpdater.App;
 
-/// <summary>Rahmenloses Fenster am Infobereich (Flyout, Menü, Fortschritt): runde Ecken wie Windows 11, schließt beim Fokusverlust genau einmal.</summary>
+/// <summary>Rahmenloses Fenster am Infobereich (Karte, Meldung) mit eigenem Schatten; die Karte schließt beim Fokusverlust genau einmal.</summary>
 public class TrayPane : Window
 {
-    internal static bool Pinned { get; set; } // nur beim Entwickeln (--flyout): offen lassen, damit man es ansehen kann
+    /// <summary>Durchsichtiger Rand für den Schatten, dient zugleich als Abstand zur Taskleiste.</summary>
+    protected const double Shadow = 14;
+
+    internal static bool Pinned { get; set; } // für die Bildschirmfotos: offen lassen
     private static readonly Dictionary<Type, TrayPane> Open = [];
     private static readonly Dictionary<Type, DateTime> ClosedAt = [];
 
@@ -21,14 +20,14 @@ public class TrayPane : Window
     {
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = System.Windows.Media.Brushes.Transparent;
+        SetResourceReference(FontFamilyProperty, "UiFont");
+        SetResourceReference(ForegroundProperty, "Text1");
+        UseLayoutRounding = true;
         ShowInTaskbar = false;
         Topmost = true;
         SizeToContent = SizeToContent.Height;
-        SourceInitialized += (_, _) =>
-        {
-            var round = 2; // DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND (Windows 11, älteres Windows ignoriert es)
-            DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 33, ref round, sizeof(int));
-        };
         Deactivated += (_, _) =>
         {
             if (CloseOnDeactivate && !Pinned) CloseOnce();
@@ -56,68 +55,27 @@ public class TrayPane : Window
 
     public static bool IsOpen<T>() where T : TrayPane => Open.ContainsKey(typeof(T));
 
-    public static void Toggle<T>() where T : TrayPane, new()
+    /// <summary>Eben erst zugegangen: dann hat derselbe Klick aufs Symbol sie durch Fokusverlust geschlossen.</summary>
+    public static bool JustClosed<T>() where T : TrayPane => ClosedAt.TryGetValue(typeof(T), out var t) && DateTime.UtcNow - t < TimeSpan.FromMilliseconds(400);
+
+    public static void CloseOpen<T>() where T : TrayPane
     {
-        if (Open.TryGetValue(typeof(T), out var open))
-        {
-            open.CloseOnce();
-            return;
-        }
-        // Der Klick aufs Symbol hat es eben schon durch Fokusverlust geschlossen: nicht gleich wieder öffnen
-        if (ClosedAt.TryGetValue(typeof(T), out var t) && DateTime.UtcNow - t < TimeSpan.FromMilliseconds(400)) return;
+        if (Open.TryGetValue(typeof(T), out var open)) open.CloseOnce();
+    }
+
+    public static void ShowNew<T>() where T : TrayPane, new()
+    {
         var w = new T();
         Open[typeof(T)] = w;
         w.Show();
         w.Activate();
     }
 
-    protected void PlaceBottomRight()
+    /// <summary>Über der Taskleiste, rechts unten wie die Karten von Windows; <paramref name="above"/> rückt nach oben (gestapelte Meldungen).</summary>
+    protected void PlaceBottomRight(double above = 0)
     {
-        var area = SystemParameters.WorkArea; // über der Taskleiste, rechts unten wie die Windows-Flyouts
-        Left = area.Right - ActualWidth - 12;
-        Top = area.Bottom - ActualHeight - 12;
-    }
-
-    /// <summary>Links oberhalb des Mauszeigers (Bildschirmpixel), im Arbeitsbereich.</summary>
-    protected void PlaceAtCursor()
-    {
-        var p = System.Windows.Forms.Cursor.Position;
-        var dpi = VisualTreeHelper.GetDpi(this); // shortcut: DPI des Fensters, bei Bildschirmen mit verschiedener Skalierung ungenau
         var area = SystemParameters.WorkArea;
-        Left = Math.Max(area.Left + 8, Math.Min(p.X / dpi.DpiScaleX - ActualWidth, area.Right - ActualWidth - 8));
-        Top = Math.Max(area.Top + 8, Math.Min(p.Y / dpi.DpiScaleY - ActualHeight, area.Bottom - ActualHeight - 8));
+        Left = area.Right - ActualWidth;
+        Top = area.Bottom - ActualHeight - above;
     }
-
-    public static TextBlock Glyph(string g, double size, Brush brush) => new()
-    {
-        Text = g,
-        FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-        FontSize = size,
-        Foreground = brush,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    public static StackPanel IconText(string glyph, string text)
-    {
-        var p = new StackPanel { Orientation = Orientation.Horizontal };
-        var g = Glyph(glyph, 14, SystemColors.ControlTextBrush);
-        g.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
-        g.Margin = new Thickness(0, 0, 8, 0);
-        p.Children.Add(g);
-        p.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
-        return p;
-    }
-
-    /// <summary>Punkt im Kopf: Akzent bei Updates, Blau bei Arbeit, Gelb bei Fehler, Grün wenn alles aktuell.</summary>
-    public static Brush DotBrush() => (Brush)Application.Current.FindResource(App.Vm.DotKind switch
-    {
-        "New" => "UpdGlyph",
-        "Info" => "InfoBrush",
-        "Warn" => "WarnBrush",
-        _ => "OkBrush",
-    });
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }

@@ -2,20 +2,32 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:GimboUpdater.App"
-        Title="Gimbo Updater" Width="340" ShowActivated="False">
-    <Border BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-        <StackPanel>
-            <Rectangle Height="3" Fill="{StaticResource UpdGradient}" />
-            <DockPanel Margin="14,12,10,12">
-                <Border x:Name="KindIcon" Style="{StaticResource Bubble}" VerticalAlignment="Top" />
-                <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Link}" VerticalAlignment="Top" Click="OnClose"
-                        ToolTip="{local:T 'Schließen', 'Close'}" />
-                <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
-                    <TextBlock x:Name="Head" Style="{StaticResource Title}" FontSize="12.5" />
-                    <TextBlock x:Name="Info" Style="{StaticResource Sub}" />
-                    <Button x:Name="ShowButton" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="-4,6,0,0" Click="OnShow" />
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Gimbo Updater" Width="396" ShowActivated="False">
+    <Border Margin="14" Background="{StaticResource Bg1}" CornerRadius="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.6" Color="Black" />
+        </Border.Effect>
+        <!-- Schein in der Farbe der Meldung, oben links -->
+        <Border x:Name="Tint" Padding="16,14,12,16" BorderBrush="{StaticResource Stroke2}" BorderThickness="1" CornerRadius="12">
+            <DockPanel>
+                <Border x:Name="Tile" DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Top" CornerRadius="10">
+                    <ui:SymbolIcon x:Name="KindIcon" FontSize="19" />
+                </Border>
+                <Button DockPanel.Dock="Right" Width="26" Height="26" Margin="8,-3,0,0" Padding="0" VerticalAlignment="Top" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent"
+                        Click="OnClose" AutomationProperties.Name="{local:T 'Schließen', 'Close'}">
+                    <ui:SymbolIcon FontSize="12" Foreground="{StaticResource Text2}" Symbol="Dismiss24" />
+                </Button>
+                <StackPanel>
+                    <TextBlock x:Name="Head" Style="{StaticResource Body}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Info" Margin="0,2,0,0" MaxHeight="90" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                    <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                        <Button x:Name="AllButton" Height="30" Margin="0,0,8,0" Padding="15,0" FontSize="12.5" Style="{StaticResource GoButton}" Click="OnAll"
+                                ToolTip="{local:T 'Alle Updates laden, prüfen und installieren; laufende Apps werden dafür geschlossen', 'Download, verify and install every update; running apps are closed for it'}" />
+                        <Button Height="30" Padding="14,0" FontSize="12.5" Style="{StaticResource Ghost}" Content="{local:T 'Anzeigen', 'Show'}" Click="OnShow" />
+                    </StackPanel>
                 </StackPanel>
             </DockPanel>
-        </StackPanel>
+        </Border>
     </Border>
 </local:TrayPane>

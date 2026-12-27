@@ -245,7 +245,6 @@ public class CatalogTests
     [InlineData("Gimbo-Wall", "Gimbo-Wall-Setup-v3.2.1.exe")]
     [InlineData("Gimbo-Viewer", "Gimbo-Viewer-Setup-v1.1.0.exe")]
     [InlineData("Gimbo-Air", "Gimbo-Air-Setup-v1.4.0.exe")]
-    [InlineData("Gimbo-Bench", "Gimbo-Bench-Setup-v1.9.6.exe")]
     [InlineData("Gimbo-Covery", "Gimbo-Covery-Setup-v1.2.1.exe")]
     [InlineData("Gimbo-Audioman", "Gimbo-Audioman-Setup-v1.3.2.exe")]
     [InlineData("Gimbo-Locker", "Gimbo-Locker-Setup-v1.2.2.exe")]
@@ -354,9 +353,9 @@ public class SettingsTests
     {
         var s = new AppSettings { Mode = UpdateMode.Notify };
         s.For("Gimbo-Wall").Policy = AppPolicy.Auto;
-        s.For("Gimbo-Bench").Policy = AppPolicy.Ignore;
+        s.For("Gimbo-Stats").Policy = AppPolicy.Ignore;
         Assert.Equal(UpdateMode.Auto, s.Effective("Gimbo-Wall"));
-        Assert.Equal(UpdateMode.Off, s.Effective("Gimbo-Bench"));
+        Assert.Equal(UpdateMode.Off, s.Effective("Gimbo-Stats"));
         Assert.Equal(UpdateMode.Notify, s.Effective("Gimbo-Viewer"));
         s.Mode = UpdateMode.Off;
         Assert.Equal(UpdateMode.Off, s.Effective("Gimbo-Wall"));

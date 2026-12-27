@@ -64,8 +64,6 @@ public static class Catalog
             "Bilder, Videos und Musik in einem schlanken, sehr schnellen Fenster.", "Pictures, videos and music in one lean, very fast window.", "#D2467D"),
         Inno("Gimbo-Air", "Gimbo Air", "Gimbo Air", "BD2D938E-61DB-44A1-9D2D-66B7B7E4F171", ["Gimbo Air.exe"], false,
             "Ein Ordner am PC und am Handy, nur im eigenen WLAN.", "One folder on PC and phone, only on your own Wi-Fi.", "#3CB0D2"),
-        Inno("Gimbo-Bench", "Gimbo Bench", "Gimbo Bench", "1474532A-E10D-40DC-8490-9DE6FEB237C1", ["Gimbo Bench.exe"], false,
-            "Misst, vergleicht und prüft deinen PC auf Stabilität.", "Measures, compares and stress-tests your PC.", "#F08232"),
         Inno("Gimbo-Covery", "Gimbo Covery", "Gimbo Covery", "75A89F7C-1CC6-4609-8A55-E4E414F1069E", ["Gimbo Covery.exe"], true,
             "Holt gelöschte Dateien von Laufwerken, Speicherkarten und Handys zurück.", "Brings back deleted files from drives, memory cards and phones.", "#FF8A6E"),
         Inno("Gimbo-Audioman", "Gimbo Audioman", "Gimbo Audioman", "6C6D0022-A522-4F8C-B35D-AD8BD45243D4", ["Gimbo Audioman.exe"], false,

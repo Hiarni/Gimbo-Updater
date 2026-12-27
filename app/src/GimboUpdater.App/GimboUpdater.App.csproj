@@ -20,8 +20,8 @@
     <Copyright>Copyright © 2026 Hiarni</Copyright>
     <ApplicationIcon>Assets\GimboUpdater.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- WinForms nur für das Infobereich-Symbol; WPF0001: eingebautes Fluent-Design (ThemeMode) ist noch als Vorschau markiert -->
-    <NoWarn>$(NoWarn);WFO0003;WPF0001</NoWarn>
+    <!-- WinForms nur für das Infobereich-Symbol -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
 
   <!-- Eigener Einstieg (Program.cs); die portable Fassung (DLLs selbst entpackt) bekommt PORTABLE und lehnt die Admin-Aufgabe ab -->
@@ -40,13 +40,15 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\GimboUpdater.ico" />
-    <Resource Include="Assets\icon-32.png" />
     <Resource Include="Assets\icon-256.png" />
     <Resource Include="Assets\apps\*.png" />
+    <EmbeddedResource Include="..\..\..\LICENSE" LogicalName="LICENSE.txt" />
+    <EmbeddedResource Include="..\..\..\THIRD-PARTY-NOTICES.md" LogicalName="THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
 
   <ItemGroup>

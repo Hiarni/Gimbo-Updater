@@ -4,32 +4,42 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using GimboUpdater.Core.Util;
+using Wpf.Ui.Controls;
 
 namespace GimboUpdater.App;
 
-/// <summary>Eigene Meldung über dem Infobereich statt der Windows-Sprechblase; nimmt nie den Fokus, geht nach 8 s.</summary>
+/// <summary>Eigene Meldung über dem Infobereich statt der Windows-Sprechblase; nimmt nie den Fokus, geht nach 9 s, höchstens drei übereinander.</summary>
 public partial class Toast : TrayPane
 {
-    private static Toast? _current;
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(8) };
+    private const int Max = 3;
+    private static readonly List<Toast> Shown = []; // älteste zuerst, sie steht unten
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(9) };
 
-    private Toast(string title, string text, bool error)
+    internal Toast(string kind, string title, string text)
     {
         CloseOnDeactivate = false;
         InitializeComponent();
         Head.Text = title;
         Info.Text = text;
-        ShowButton.Content = L.T("Anzeigen", "Show");
-        CloseButton.Content = Glyph("\uE711", 11, CloseButton.Foreground);
-        var c = ((SolidColorBrush)FindResource(error ? "ErrBrush" : "UpdGlyph")).Color;
-        KindIcon.Background = new SolidColorBrush(Color.FromArgb(0x30, c.R, c.G, c.B));
-        KindIcon.Child = Glyph(error ? "\uE783" : "\uE896", 14, new SolidColorBrush(c));
+        var brush = KindBrush.Of(kind);
+        Tint.Background = new LinearGradientBrush(KindBrush.Of(kind, 0x3C).Color, Color.FromArgb(0, brush.Color.R, brush.Color.G, brush.Color.B), new Point(0, 0), new Point(0.62, 0.9));
+        Tile.Background = KindBrush.Of(kind, 0x38);
+        KindIcon.Foreground = brush;
+        KindIcon.Symbol = kind switch
+        {
+            "New" => SymbolRegular.ArrowDownload24,
+            "Error" => SymbolRegular.ErrorCircle24,
+            _ => SymbolRegular.Checkmark24,
+        };
+        var updates = App.Vm.UpdateCount;
+        AllButton.Content = updates > 1 ? L.T("Alle aktualisieren", "Update all") : L.T("Aktualisieren", "Update");
+        AllButton.Visibility = kind == "New" && App.Vm.CanUpdateAll ? Visibility.Visible : Visibility.Collapsed;
         SourceInitialized += (_, _) =>
         {
             var h = new WindowInteropHelper(this).Handle; // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW: nie in den Vordergrund, nicht in Alt+Tab
             SetWindowLong(h, -20, GetWindowLong(h, -20) | 0x08000000 | 0x80);
         };
-        Loaded += (_, _) => PlaceBottomRight();
+        Loaded += (_, _) => Stack();
         // Maus darüber: stehen lassen
         MouseEnter += (_, _) => _timer.Stop();
         MouseLeave += (_, _) => _timer.Start();
@@ -37,24 +47,43 @@ public partial class Toast : TrayPane
         Closed += (_, _) =>
         {
             _timer.Stop();
-            if (_current == this) _current = null;
+            Shown.Remove(this);
+            Stack();
         };
         _timer.Start();
     }
 
-    public static void Notify(string title, string text, bool error = false)
+    /// <param name="kind">New, Ok oder Error.</param>
+    public static void Notify(string kind, string title, string text)
     {
         if (App.Shots is not null || Application.Current is null) return;
-        _current?.CloseOnce();
-        if (IsOpen<Flyout>()) return; // die Karte zeigt es schon
-        _current = new Toast(title, text, error);
-        _current.Show();
+        if (IsOpen<Flyout>() && kind != "Error") return; // die Karte zeigt es schon
+        while (Shown.Count >= Max) Shown[0].CloseOnce();
+        var toast = new Toast(kind, title, text);
+        Shown.Add(toast);
+        toast.Show();
+    }
+
+    private static void Stack()
+    {
+        double above = 0;
+        foreach (var t in Shown.Where(t => t.IsLoaded))
+        {
+            t.PlaceBottomRight(above);
+            above += t.ActualHeight - Shadow; // Schattenränder dürfen sich überdecken
+        }
+    }
+
+    private void OnAll(object sender, RoutedEventArgs e)
+    {
+        CloseOnce();
+        App.Vm.UpdateAllCommand.Execute(null);
     }
 
     private void OnShow(object sender, RoutedEventArgs e)
     {
         CloseOnce();
-        App.ShowWindow("apps");
+        App.ShowWindow("home");
     }
 
     private void OnClose(object sender, RoutedEventArgs e) => CloseOnce();

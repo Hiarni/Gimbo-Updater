@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -32,13 +33,14 @@ public sealed partial class MainViewModel : ObservableObject
         _http = ReleaseClient.CreateHttp(App.VersionText);
         _client = new ReleaseClient(_http, demo ? null : store.LoadCache());
         Items = Catalog.All.Select(a => new AppItem(this, a, _http)).ToList();
-        var extras = Extras.All.Select(e => new ExtraItem(_http, e)).ToList();
+        var extras = Extras.All.Select(e => new ExtraItem(this, _http, e)).ToList();
         ExtrasAndroid = extras.Where(e => e.Info.Group == ExtraGroup.Android).ToList();
         ExtrasTv = extras.Where(e => e.Info.Group == ExtraGroup.Tv).ToList();
         ExtrasMore = extras.Where(e => e.Info.Group == ExtraGroup.Extension).ToList();
         ExtraItems = extras;
         foreach (var i in Items) i.PropertyChanged += OnItemChanged;
         Self = Items.First(i => i.Info.IsSelf);
+        _noticeTimer.Tick += (_, _) => CloseNotice();
         if (!demo)
         {
             _timer.Tick += async (_, _) =>
@@ -69,7 +71,10 @@ public sealed partial class MainViewModel : ObservableObject
     public AppItem Self { get; }
 
     public ObservableCollection<AppItem> Updates { get; } = [];
-    public ObservableCollection<AppItem> Current { get; } = [];
+
+    /// <summary>Alles Installierte, Updates zuerst (Seite „Apps“).</summary>
+    public ObservableCollection<AppItem> Installed { get; } = [];
+
     public ObservableCollection<AppItem> Available { get; } = [];
 
     /// <summary>Rechte Spalte: alles andere zum Herunterladen, nach Gerät.</summary>
@@ -81,8 +86,8 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Für die Karte am Infobereich: die letzten Installationen.</summary>
     public ObservableCollection<HistoryRow> Recent { get; } = [];
 
-    /// <summary>Neue Updates zum Melden (Titel, Text).</summary>
-    public event Action<string, string>? Announce;
+    /// <summary>Zum Melden über dem Infobereich: Art (New, Ok, Error), Titel, Text.</summary>
+    public event Action<string, string, string>? Announce;
 
     [ObservableProperty]
     private bool _isChecking;
@@ -90,40 +95,61 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string? _checkError;
 
+    private int _checkDone, _checkTotal;
+
     public string VersionText => App.VersionText;
 
     // ---------- Zusammenfassung für Kopf, Karte und Symbol
 
     public int UpdateCount => Updates.Count(i => i.State is ItemState.Update or ItemState.Waiting or ItemState.Failed);
     public int InstalledCount => Items.Count(i => i.IsInstalled);
-    public int AvailableCount => Available.Count;
+    public int CurrentCount => Items.Count(i => i.IsInstalled && i.State == ItemState.Current);
+    public int MissingCount => Items.Count(i => !i.IsInstalled && !i.Info.IsSelf);
     public bool HasUpdates => UpdateCount > 0;
+    public bool CanUpdateAll => HasUpdates && Busy is null;
     public AppItem? Busy => Items.FirstOrDefault(i => i.IsBusy);
+
+    public double CurrentFraction => InstalledCount == 0 ? 0 : (double)CurrentCount / InstalledCount;
+    public double MissingFraction => Items.Count < 2 ? 0 : (double)MissingCount / (Items.Count - 1);
+    public string RingText => $"{CurrentCount} / {InstalledCount}";
+
+    public string RingSub
+    {
+        get
+        {
+            if (UpdateCount > 0) return UpdateCount == 1 ? L.T("1 Update bereit", "1 update ready") : L.T($"{UpdateCount} Updates bereit", $"{UpdateCount} updates ready");
+            var skipped = Items.Count(i => i.IsInstalled && Skipped(i));
+            if (skipped > 0) return L.T($"{skipped} übersprungen", $"{skipped} skipped");
+            var open = InstalledCount - CurrentCount;
+            return open > 0 && Busy is null ? L.T($"{open} nicht geprüft", $"{open} not checked") : L.T("alles auf Stand", "all up to date");
+        }
+    }
+
+    public string UpdatesSize
+    {
+        get
+        {
+            var sum = Updates.Where(i => i.HasUpdate).Sum(i => i.Release!.Size);
+            return sum > 0 ? L.T($"zusammen {Installer.SizeText(sum)}", $"{Installer.SizeText(sum)} in total") : "";
+        }
+    }
+
+    public string CurrentText => UpdateCount > 0 ? L.T($"{CurrentCount} aktuell, {UpdateCount} mit Update", $"{CurrentCount} up to date, {UpdateCount} with an update")
+        : L.T($"{CurrentCount} aktuell", $"{CurrentCount} up to date");
+
+    /// <summary>Uhrzeit der letzten Suche für die Titelleiste, an anderen Tagen das Datum.</summary>
+    public string CheckedText => Settings.LastCheck is { } t ? t.Date == DateTime.Today ? $"{t:HH:mm}" : t.ToString("d", L.Culture) : "–";
 
     public string Headline => Busy is { } b
         ? (b.State == ItemState.Installing ? L.T($"{b.Name} wird installiert", $"Installing {b.Name}") : L.T($"{b.Name} wird geladen", $"Downloading {b.Name}"))
         : IsChecking ? L.T("Sucht nach Updates …", "Checking for updates …")
         : UpdateCount switch
         {
+            0 when InstalledCount > 0 && CurrentCount == 0 => L.T("Noch nicht geprüft", "Not checked yet"),
             0 => L.T("Alles aktuell", "Everything up to date"),
             1 => L.T("1 Update verfügbar", "1 update available"),
             var n => L.T($"{n} Updates verfügbar", $"{n} updates available"),
         };
-
-    public string StatusLine
-    {
-        get
-        {
-            var mode = Settings.Mode switch
-            {
-                UpdateMode.Auto => L.T("Automatisch", "Automatic"),
-                UpdateMode.Notify => L.T("Nur Hinweis", "Notify only"),
-                _ => L.T("Suche aus", "Checking off"),
-            };
-            if (CheckError is { Length: > 0 } err) return mode + " · " + err;
-            return Settings.LastCheck is { } t ? mode + " · " + L.T($"geprüft um {t:HH:mm}", $"checked at {t:HH:mm}") : mode;
-        }
-    }
 
     public string PageSub
     {
@@ -136,11 +162,24 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public string InstalledSummary => L.T($"{InstalledCount} Gimbo-Apps installiert", $"{InstalledCount} Gimbo apps installed");
-    public string AvailableSummary => AvailableCount == 0 ? L.T("alle Gimbo-Apps für Windows sind da", "you have every Gimbo app for Windows")
-        : L.T($"{AvailableCount} weitere zum Installieren", $"{AvailableCount} more to install");
+    // Arbeit in der Titelleiste und am Symbol in der Taskleiste
+    public bool IsWorking => Busy is not null || IsChecking;
+    public string WorkTitle => Busy?.Name ?? L.T("Suche nach Updates", "Checking for updates");
+    public string WorkStatus => Busy is { } b ? b.Detail : _checkTotal > 0 ? L.T($"{_checkDone} von {_checkTotal}", $"{_checkDone} of {_checkTotal}") : "";
+    public double WorkFraction => Busy is { } b ? (b.State == ItemState.Installing ? 1 : b.Progress) : _checkTotal > 0 ? (double)_checkDone / _checkTotal : 0;
+    public bool CanCancelWork => Busy?.CanCancel == true;
 
-    /// <summary>Punkt-Farbe: Akzent bei Updates, Blau bei Arbeit, Grau sonst.</summary>
+    public TaskbarItemProgressState TaskbarState => Busy switch
+    {
+        null => TaskbarItemProgressState.None,
+        { State: ItemState.Downloading, Progress: > 0 } => TaskbarItemProgressState.Normal,
+        _ => TaskbarItemProgressState.Indeterminate,
+    };
+
+    [RelayCommand]
+    private void CancelWork() => Busy?.CancelDownloadCommand.Execute(null);
+
+    /// <summary>Zustand für Punkte und Symbol: Blau bei Updates, Türkis bei Arbeit, Gelb bei Fehler der Suche, Grün sonst.</summary>
     public string DotKind => Busy is not null || IsChecking ? "Info" : HasUpdates ? "New" : CheckError is { Length: > 0 } ? "Warn" : "Ok";
 
     public static string When(DateTime t) => t.Date == DateTime.Today ? L.T($"heute {t:HH:mm}", $"today {t:HH:mm}")
@@ -156,8 +195,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (var p in new[]
                  {
-                     nameof(UpdateCount), nameof(InstalledCount), nameof(AvailableCount), nameof(HasUpdates), nameof(Busy), nameof(Headline),
-                     nameof(StatusLine), nameof(PageSub), nameof(InstalledSummary), nameof(AvailableSummary), nameof(DotKind),
+                     nameof(UpdateCount), nameof(InstalledCount), nameof(CurrentCount), nameof(MissingCount), nameof(HasUpdates), nameof(CanUpdateAll), nameof(Busy),
+                     nameof(CurrentFraction), nameof(MissingFraction), nameof(RingText), nameof(RingSub), nameof(UpdatesSize), nameof(CurrentText), nameof(CheckedText),
+                     nameof(Headline), nameof(PageSub), nameof(IsWorking), nameof(WorkTitle), nameof(WorkStatus), nameof(WorkFraction), nameof(CanCancelWork),
+                     nameof(TaskbarState), nameof(DotKind), nameof(FilterAll), nameof(FilterInstalled), nameof(FilterUpdates), nameof(FilterWindows), nameof(FilterOther),
+                     nameof(ShowInstalledCard), nameof(ShowUpdatesCard), nameof(ShowNoUpdates), nameof(ShowWindowsCard), nameof(SelfStatus),
                  })
             OnPropertyChanged(p);
         SummaryChanged?.Invoke();
@@ -172,11 +214,10 @@ public sealed partial class MainViewModel : ObservableObject
     public void Regroup()
     {
         Sync(Updates, Items.Where(i => i.IsInstalled && (i.HasUpdate || i.IsBusy || i.State == ItemState.Failed) && !Skipped(i)));
-        Sync(Current, Items.Where(i => i.IsInstalled && !Updates.Contains(i)));
+        Sync(Installed, Updates.Concat(Items.Where(i => i.IsInstalled && !Updates.Contains(i))).ToList());
         Sync(Available, Items.Where(i => !i.IsInstalled && !i.Info.IsSelf && Settings.ShowAvailable));
         Recent.Clear();
-        foreach (var h in Settings.History.Take(3))
-            if (Catalog.Find(h.Repo) is { } a) Recent.Add(new HistoryRow(a.Name + " " + h.Version, (h.Ok ? L.T("aktualisiert · ", "updated · ") : L.T("fehlgeschlagen · ", "failed · ")) + When(h.At), h.Ok));
+        foreach (var h in Settings.History.Where(h => Catalog.Find(h.Repo) is not null).Take(3)) Recent.Add(new HistoryRow(Catalog.Find(h.Repo)!.Name, h.Version, When(h.At), h.Ok));
         Summary();
     }
 
@@ -236,6 +277,8 @@ public sealed partial class MainViewModel : ObservableObject
             var targets = Items.Where(i => i.IsInstalled || Settings.ShowAvailable).ToList();
             string? limit = null;
             int offline = 0;
+            _checkDone = 0;
+            _checkTotal = targets.Count + (Settings.ShowAvailable ? ExtraItems.Count : 0);
             // einige zugleich statt nacheinander: sonst steht ein Update erst nach vielen Sekunden oben
             using var gate = new SemaphoreSlim(6);
             await Task.WhenAll(targets.Select(LoadApp));
@@ -264,6 +307,7 @@ public sealed partial class MainViewModel : ObservableObject
                 finally
                 {
                     gate.Release();
+                    CheckStep();
                 }
                 if (!i.IsBusy) i.Settle(i.State == ItemState.Waiting);
                 if (i.HasUpdate != Updates.Contains(i)) Regroup(); // gleich nach oben, nicht erst am Ende der Suche
@@ -287,6 +331,7 @@ public sealed partial class MainViewModel : ObservableObject
                 finally
                 {
                     gate.Release();
+                    CheckStep();
                 }
             }
 
@@ -309,6 +354,13 @@ public sealed partial class MainViewModel : ObservableObject
         if (Settings.Mode == UpdateMode.Auto || Items.Any(i => Settings.Effective(i.Repo) == UpdateMode.Auto)) await AutoInstallAsync();
     }
 
+    private void CheckStep()
+    {
+        _checkDone++;
+        OnPropertyChanged(nameof(WorkStatus));
+        OnPropertyChanged(nameof(WorkFraction));
+    }
+
     /// <summary>GitHub-Limit merken (vorher nicht jede Minute neu fragen) und als Text melden.</summary>
     private string LimitReached(ReleaseException ex)
     {
@@ -327,7 +379,7 @@ public sealed partial class MainViewModel : ObservableObject
         var title = fresh.Count == 1 ? L.T($"Update für {fresh[0].Name}", $"Update for {fresh[0].Name}") : L.T($"{fresh.Count} Updates für Gimbo-Apps", $"{fresh.Count} updates for Gimbo apps");
         var text = string.Join(" · ", fresh.Select(i => i.Name.Replace("Gimbo ", "") + " " + i.Release!.VersionText));
         if (auto) text += L.T(" · wird automatisch installiert", " · installs automatically");
-        Announce?.Invoke(title, text);
+        Announce?.Invoke("New", title, text);
     }
 
     /// <summary>Automatisch nie mit UAC-Abfrage: ohne Admin-Aufgabe bleiben Apps unter „Programme“ zum Klicken stehen.</summary>
@@ -381,6 +433,7 @@ public sealed partial class MainViewModel : ObservableObject
                 return;
             }
             item.Error = null;
+            item.Declined = false;
             item.RestartAfter = running && !item.Info.IsSelf;
             var viaTask = inst.PerMachine && AdminReady;
             if (viaTask && running && !item.Info.IsSelf)
@@ -426,8 +479,8 @@ public sealed partial class MainViewModel : ObservableObject
                 Settings.AddHistory(item.Repo, release.VersionText, ok);
                 Save();
             }
-            if (automatic && Settings.Notify && ok)
-                Announce?.Invoke(L.T($"{item.Name} aktualisiert", $"{item.Name} updated"), L.T($"Version {release.VersionText} ist installiert.", $"Version {release.VersionText} is installed."));
+            if ((automatic || !WindowShown) && Settings.Notify && ok)
+                Announce?.Invoke("Ok", L.T($"{item.Name} aktualisiert", $"{item.Name} updated"), L.T($"Version {release.VersionText} ist installiert.", $"Version {release.VersionText} is installed."));
         }
         catch (OperationCanceledException)
         {
@@ -436,7 +489,8 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             item.State = ItemState.Failed;
-            item.Error = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 } ? L.T("Adminrechte abgelehnt", "Administrator rights declined") : ex.Message;
+            item.Declined = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 };
+            item.Error = item.Declined ? L.T("Adminrechte abgelehnt", "Administrator rights declined") : ex.Message;
         }
         finally
         {
@@ -445,6 +499,7 @@ public sealed partial class MainViewModel : ObservableObject
             item.Refresh();
             _installLock.Release();
             Regroup();
+            if (item.State == ItemState.Failed) ReportFailure(item, release.VersionText, automatic);
         }
     }
 
@@ -569,6 +624,7 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             item.Error = null;
+            item.Declined = false;
             item.Cancel = new CancellationTokenSource();
             item.ProgressText = "";
             item.State = ItemState.Downloading;
@@ -588,7 +644,8 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             item.State = ItemState.Failed;
-            item.Error = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 } ? L.T("abgebrochen", "cancelled") : ex.Message;
+            item.Declined = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 };
+            item.Error = item.Declined ? L.T("abgebrochen", "cancelled") : ex.Message;
         }
         finally
         {
@@ -596,8 +653,25 @@ public sealed partial class MainViewModel : ObservableObject
             item.Refresh();
             _installLock.Release();
             Regroup();
+            if (item.State == ItemState.Failed) ReportFailure(item, release.VersionText, automatic: false);
         }
     }
+
+    /// <summary>Fehler beim Installieren: im sichtbaren Fenster als Leiste, sonst als Meldung; automatisch je Version nur einmal.</summary>
+    private void ReportFailure(AppItem item, string version, bool automatic)
+    {
+        if (item.Declined) return; // selbst abgelehnt: steht in der Zeile, mehr braucht es nicht
+        var title = L.T($"{item.Name} nicht aktualisiert", $"{item.Name} not updated");
+        if (!item.IsInstalled) title = L.T($"{item.Name} nicht installiert", $"{item.Name} not installed");
+        if (WindowShown) ShowNotice($"{title}: {item.Error}", error: true);
+        else if (Settings.Notify && (!automatic || Settings.Notified.Add($"!{item.Repo}@{version}")))
+        {
+            Save();
+            Announce?.Invoke("Error", title, item.Error ?? "");
+        }
+    }
+
+    private static bool WindowShown => Application.Current.MainWindow is { IsVisible: true, WindowState: not WindowState.Minimized };
 
     public static string UserDownloads => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Gimbo Updater", "downloads");
 
@@ -669,6 +743,8 @@ public sealed partial class MainViewModel : ObservableObject
             Settings.ShowAvailable = value;
             Save();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowOtherCard));
+            if (!value && Filter is "Windows" or "Other") Filter = "All";
             Regroup();
             // eingeschaltet: die neuen Einträge gleich mit Version zeigen, nicht erst bei der nächsten geplanten Suche
             if (value && !_demo) CheckCommand.Execute(null);
@@ -685,24 +761,21 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    public IReadOnlyList<Choice> ThemeChoices { get; } =
-    [
-        new(L.T("wie Windows", "like Windows"), ThemeChoice.System),
-        new(L.T("Hell", "Light"), ThemeChoice.Light),
-        new(L.T("Dunkel", "Dark"), ThemeChoice.Dark),
-    ];
-
-    public ThemeChoice Theme
+    /// <summary>Seitenleiste mit Beschriftung; aus = schmal, nur Symbole.</summary>
+    public bool NavLabels
     {
-        get => Settings.Theme;
+        get => Settings.NavLabels;
         set
         {
-            Settings.Theme = value;
+            if (Settings.NavLabels == value) return;
+            Settings.NavLabels = value;
             Save();
-            App.ApplyTheme(value);
             OnPropertyChanged();
         }
     }
+
+    [RelayCommand]
+    private void ToggleNav() => NavLabels = !NavLabels;
 
     public IReadOnlyList<Choice> LanguageChoices { get; } =
     [
@@ -781,10 +854,80 @@ public sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<Changelog.Entry> Changes { get; } = Changelog.Load(L.German);
     public Changelog.Entry? LatestChange => Changes.FirstOrDefault();
 
-    /// <summary>Vorschau der neuesten Version; hat sie nur Fehlerbehebungen, die erste davon (wie im Fenster „Was ist neu“).</summary>
-    public string LatestPreview => LatestChange is { } e ? e.Points.FirstOrDefault() ?? e.Fixes.FirstOrDefault() ?? "" : "";
-    public string AllChangesText => Changes.Count == 1 ? L.T("Alle Neuerungen anzeigen …", "Show everything new …")
-        : L.T($"Alle {Changes.Count} Versionen anzeigen …", $"Show all {Changes.Count} versions …");
+    public IReadOnlyList<Changelog.Entry> EarlierChanges => Changes.Skip(1).ToList();
+    public string LatestChangeTitle => L.T($"Neuerungen in {LatestChange?.Version}", $"What's new in {LatestChange?.Version}");
+    public string SelfTitle => L.T($"Installiert: Version {VersionText}", $"Installed: version {VersionText}");
+
+    public string SelfStatus => Self.State switch
+    {
+        ItemState.Update or ItemState.Waiting => L.T($"Version {Self.Release!.VersionText} ist da · {Installer.SizeText(Self.Release.Size)}", $"Version {Self.Release!.VersionText} is available · {Installer.SizeText(Self.Release.Size)}"),
+        ItemState.Downloading or ItemState.Installing or ItemState.Failed => Self.State == ItemState.Failed ? Self.Error ?? "" : Self.Detail,
+        ItemState.Current => L.T("Aktuell", "Up to date") + (Settings.LastCheck is { } t ? L.T($" · geprüft {When(t)}", $" · checked {When(t)}") : ""),
+        _ when Program.Portable || Self.Installed is null => L.T("Portable Fassung: neue Versionen gibt es auf GitHub", "Portable version: get new versions from GitHub"),
+        _ => PageSub,
+    };
+
+    // ---------- Seite „Apps“: Filter
+
+    /// <summary>All, Installed, Updates, Windows (nicht installiert) oder Other (andere Geräte).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowInstalledCard), nameof(ShowUpdatesCard), nameof(ShowNoUpdates), nameof(ShowWindowsCard), nameof(ShowOtherCard))]
+    private string _filter = "All";
+
+    public string FilterAll => L.T("Alle", "All") + $" · {InstalledCount + (ShowAvailable ? Available.Count + ExtraItems.Count : 0)}";
+    public string FilterInstalled => L.T("Installiert", "Installed") + $" · {InstalledCount}";
+    public string FilterUpdates => $"Updates · {Updates.Count}";
+    public string FilterWindows => L.T("Weitere für Windows", "More for Windows") + $" · {Available.Count}";
+    public string FilterOther => L.T("Andere Geräte", "Other devices") + $" · {ExtraItems.Count}";
+
+    public bool ShowInstalledCard => Filter is "All" or "Installed" && Installed.Count > 0;
+    public bool ShowUpdatesCard => Filter == "Updates" && Updates.Count > 0;
+    public bool ShowNoUpdates => Filter == "Updates" && Updates.Count == 0;
+    public bool ShowWindowsCard => Filter is "All" or "Windows" && Available.Count > 0;
+    public bool ShowOtherCard => Filter is "All" or "Other" && ShowAvailable;
+
+    // ---------- Leiste unten im Fenster
+
+    private readonly DispatcherTimer _noticeTimer = new();
+    private SaveJob? _noticeJob;
+
+    [ObservableProperty]
+    private string _notice = "";
+
+    [ObservableProperty]
+    private string _noticeKind = "Ok";
+
+    [ObservableProperty]
+    private bool _noticeHasFolder;
+
+    /// <summary>Hinweise gehen nach 10 s, Fehler nach 20 s; ein neuer startet die Zeit neu.</summary>
+    public void ShowNotice(string text, bool error = false, SaveJob? job = null)
+    {
+        _noticeJob = job;
+        NoticeHasFolder = job?.Path is not null;
+        NoticeKind = error ? "Error" : "Ok";
+        Notice = text;
+        _noticeTimer.Stop();
+        _noticeTimer.Interval = TimeSpan.FromSeconds(error ? 20 : 10);
+        _noticeTimer.Start();
+    }
+
+    /// <summary>Download gespeichert oder fehlgeschlagen: im Fenster als Leiste, sonst als Meldung.</summary>
+    public void SaveFinished(SaveJob job)
+    {
+        ShowNotice(job.Note ?? "", job.Failed, job);
+        if (!WindowShown && Settings.Notify)
+            Announce?.Invoke(job.Failed ? "Error" : "Ok", job.Failed ? L.T("Download fehlgeschlagen", "Download failed") : L.T("Download fertig", "Download finished"), job.Note ?? "");
+    }
+
+    [RelayCommand]
+    private void CloseNotice()
+    {
+        _noticeTimer.Stop();
+        Notice = "";
+    }
+
+    [RelayCommand]
+    private void NoticeFolder() => _noticeJob?.ShowInFolderCommand.Execute(null);
 
     public void Save()
     {
@@ -809,7 +952,8 @@ public sealed partial class MainViewModel : ObservableObject
 
 public sealed record Choice(string Label, object Value);
 
-public sealed record HistoryRow(string Title, string Sub, bool Ok)
+public sealed record HistoryRow(string Name, string Version, string When, bool Ok)
 {
-    public string Glyph => Ok ? "\uE73E" : "\uE783";
+    public string Kind => Ok ? "Ok" : "Error";
+    public string Tip => Ok ? L.T($"{Name} {Version} aktualisiert, {When}", $"{Name} {Version} updated, {When}") : L.T($"{Name} {Version} fehlgeschlagen, {When}", $"{Name} {Version} failed, {When}");
 }

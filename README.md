@@ -30,12 +30,12 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 > - **Gemeinsam aktualisieren:** auf Klick oder automatisch, auch Apps, die gerade nicht laufen
 > - **Mehr zum Laden:** portable Versionen und Downloads für Android und Fire TV
 
-![Gimbo Updater mit drei Updates und den installierten Gimbo-Apps](docs/screenshots/apps.png)
+![Übersicht mit Ring, drei Updates und dem Bestand](docs/screenshots/overview.png)
 
 ## Schnellstart
 
 1. **Setup** (empfohlen) aus [Releases](../../releases/latest) ausführen. Gimbo Updater startet und sitzt ab dann im Infobereich.
-2. Die Liste zeigt jede installierte Gimbo-App mit Version. Neue Versionen stehen oben unter **Updates**.
+2. Die **Übersicht** zeigt, wie viele Apps aktuell sind, und darunter jedes Update. Alle Apps stehen unter **Apps**.
 3. **Aktualisieren** lädt, prüft und installiert still. Wer nichts mehr anklicken will, stellt unter **Einstellungen** auf **Automatisch**.
 
 > Bei einer SmartScreen-Warnung: *Weitere Informationen* → *Trotzdem ausführen*.
@@ -44,26 +44,35 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 
 | Bereich | Was es tut |
 |---|---|
-| **Übersicht** | Alle Gimbo-Apps für Windows: Updates, installiert und aktuell, weitere zum Installieren |
+| **Übersicht** | Ring mit dem Anteil aktueller Apps, alle Updates mit Gesamtgröße, Bestand und die letzten Installationen |
+| **Apps** | Alles in einer Liste, gefiltert nach installiert, Updates, weitere für Windows und andere Geräte |
 | **Suche** | Beim Start und dann jede Stunde bis einmal am Tag, fragt GitHub sparsam: erst die Release-Liste, die nicht gegen das GitHub-Limit zählt, die API nur nach einer Änderung |
 | **Installieren** | Auf Klick, für alle auf einmal oder automatisch; eine laufende App wird erst nach dem Schließen aktualisiert, **Jetzt** schließt sie und startet sie danach wieder |
 | **Je App** | Wie eingestellt, automatisch, nur Hinweis oder ignorieren; eine Version lässt sich überspringen |
-| **Neuerungen** | „Was ist neu“ aus dem Changelog der App, direkt in der Liste |
+| **Neuerungen** | Aufklappbar an jedem Update, direkt aus dem Changelog der App |
 | **Neue Apps** | Nicht installierte Apps für Windows mit Beschreibung; **Installieren** öffnet deren Setup |
 | **Portabel** | Der ZIP-Knopf neben jeder App speichert ihre portable Version in „Downloads“, geprüft gegen die Prüfsumme |
-| **Mehr von Hiarni** | Zweite Spalte mit Apps für Android, Fire TV und Android TV und mit Erweiterungen, zum Herunterladen nach „Downloads“ |
+| **Mehr von Hiarni** | Zweite Spalte unter „Apps“ mit Apps für Android, Fire TV und Android TV und mit Erweiterungen, zum Herunterladen nach „Downloads“ |
 | **Infobereich** | Klick zeigt eine Karte mit Updates und dem Verlauf, Rechtsklick ein Menü, Doppelklick das Fenster |
-| **Meldung** | Kurz unten rechts bei neuen Versionen, je Version einmal |
+| **Meldung** | Kurz unten rechts bei neuen Versionen, je Version einmal, mit Knopf zum Installieren; auch wenn ein Update fertig oder fehlgeschlagen ist |
+| **Seitenleiste** | Breit mit Beschriftung oder schmal nur mit Symbolen, umschaltbar in der Leiste und in den Einstellungen |
+| **Aussehen** | Dunkel, im selben Stil wie die neueren Gimbo-Apps; Fenstergröße und Lage werden gemerkt |
 
 <p align="center">
 <img src="docs/screenshots/flyout.png" width="300" alt="Karte am Infobereich">
 &nbsp;
-<img src="docs/screenshots/menu.png" width="220" alt="Menü im Infobereich">
+<img src="docs/screenshots/menu.png" width="250" alt="Menü im Infobereich">
+&nbsp;
+<img src="docs/screenshots/toast.png" width="300" alt="Meldung über neue Updates">
 </p>
+
+![Alle Apps und die Spalte „Mehr von Hiarni“](docs/screenshots/apps.png)
+
+<p align="center"><img src="docs/screenshots/compact.png" width="620" alt="Schmale Seitenleiste nur mit Symbolen"></p>
 
 ## Welche Apps
 
-Gimbo Backup, Gimbo Konverter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Bench, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI für IPBan, Materialmanager und Gimbo Updater selbst.
+Gimbo Backup, Gimbo Konverter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI für IPBan, Materialmanager und Gimbo Updater selbst.
 Erkannt wird über den Eintrag des Setups in Windows. Eine portabel entpackte App ohne Setup sieht Gimbo Updater nicht.
 
 **Zum Herunterladen** (Spalte „Mehr von Hiarni“): Gimbo Kalender, Gimbo Galerie, Gimbo Air, Gimbo Home, Gimbo Auth und WiFi-Disabler für Android, Gimbo Launcher und Ephyro für Fire TV und Android TV, Sonder für Rainmeter, GMod Server Sounds und FACommands.
@@ -92,7 +101,7 @@ Geht der PC nur über einen Proxy ins Internet, der allein im Benutzerkonto eing
 ## Lizenz und Rechtliches
 
 - **Lizenz:** [GPL-3.0](LICENSE), ohne Gewähr. Wer Gimbo Updater verändert weitergibt, muss den Quellcode unter derselben Lizenz offenlegen.
-- **Fremdkomponenten:** Die EXE enthält die .NET-Laufzeit von Microsoft (MIT) und das CommunityToolkit.Mvvm (MIT), das Setup ist mit [Inno Setup](https://jrsoftware.org/isinfo.php) gebaut; deren Bedingungen gelten zusätzlich.
+- **Fremdkomponenten:** Die EXE enthält die .NET-Laufzeit von Microsoft (MIT), [WPF-UI](https://github.com/lepoco/wpfui) mit den Fluent-Symbolen (MIT) und das CommunityToolkit.Mvvm (MIT), siehe [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES.md) oder **Einstellungen → Über → Lizenzen**. Das Setup ist mit [Inno Setup](https://jrsoftware.org/isinfo.php) gebaut; deren Bedingungen gelten zusätzlich.
 - **Marken:** Microsoft und Windows sind Marken von Microsoft, GitHub ist eine Marke von GitHub. Gimbo Updater steht mit keinem von beiden in Verbindung.
 
 ## Bauen

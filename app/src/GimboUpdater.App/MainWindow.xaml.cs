@@ -1,46 +1,74 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
+using GimboUpdater.App.ViewModels;
 using GimboUpdater.Core.Settings;
+using GimboUpdater.Core.Util;
 
 namespace GimboUpdater.App;
 
 /// <summary>Fenster mit Seitenleiste; Schließen legt es in den Infobereich, „Beenden“ beendet ganz.</summary>
 public partial class MainWindow : Window
 {
-    private const double DefaultWidth = 1280, DefaultHeight = 760;
+    private const double DefaultWidth = 1280, DefaultHeight = 860;
 
     public MainWindow()
     {
         InitializeComponent();
         DataContext = App.Vm;
+        FitToScreen();
         if (App.Shots is null) RestorePlace(App.Vm.Settings.Window);
-        App.Vm.SummaryChanged += UpdateDot;
-        Loaded += (_, _) => UpdateDot();
+        NavHome.IsChecked = true; // nach dem Start immer die Übersicht
+        App.Vm.PropertyChanged += OnVm;
+        UpdateNavToggle();
+        StateChanged += (_, _) => UpdateMaxState();
+        UpdateMaxState();
         Closing += OnClosing;
     }
 
-    public void ShowPage(string page)
+    /// <summary>home, apps oder settings.</summary>
+    public void ShowPage(string page) => (page switch
     {
-        if (page == "settings") NavSettings.IsChecked = true;
-        else NavApps.IsChecked = true;
-    }
+        "apps" => NavApps,
+        "settings" => NavSettings,
+        _ => NavHome,
+    }).IsChecked = true;
 
     private void OnNav(object sender, RoutedEventArgs e)
     {
-        if (AppsPage is null || SettingsPage is null) return;
-        var settings = NavSettings.IsChecked == true;
-        AppsPage.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
-        SettingsPage.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+        HomePage.Visibility = Shown(NavHome);
+        AppsPage.Visibility = Shown(NavApps);
+        SettingsPage.Visibility = Shown(NavSettings);
+        if (sender == NavSettings) SettingsPage.ShowTab("general");
+
+        static Visibility Shown(RadioButton nav) => nav.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateDot() => StateDot.Fill = (Brush)FindResource(App.Vm.DotKind switch
+    private void OnVm(object? sender, PropertyChangedEventArgs e)
     {
-        "New" => "UpdGlyph",
-        "Info" => "InfoBrush",
-        "Warn" => "WarnBrush",
-        _ => "OkBrush",
-    });
+        if (e.PropertyName == nameof(MainViewModel.NavLabels)) UpdateNavToggle();
+    }
+
+    private void UpdateNavToggle()
+    {
+        var text = App.Vm.NavLabels ? L.T("Seitenleiste schmal, nur Symbole", "Narrow sidebar, icons only") : L.T("Seitenleiste breit, mit Beschriftung", "Wide sidebar with labels");
+        NavToggle.ToolTip = text;
+        System.Windows.Automation.AutomationProperties.SetName(NavToggle, text);
+    }
+
+    private void UpdateMaxState()
+    {
+        // WindowChrome ragt maximiert über den Bildschirmrand hinaus: Rand ausgleichen
+        Root.Margin = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
+        MaxButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximize(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
 
     private void OnExit(object sender, RoutedEventArgs e) => App.Quit();
 
@@ -60,17 +88,27 @@ public partial class MainWindow : Window
         return new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, Maximized = WindowState == WindowState.Maximized };
     }
 
+    // kleine Laptops oder hohe Skalierung: nie größer als der Bildschirm starten
+    private void FitToScreen()
+    {
+        var area = SystemParameters.WorkArea;
+        MinWidth = Math.Min(MinWidth, area.Width);
+        MinHeight = Math.Min(MinHeight, area.Height);
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
+    }
+
     // shortcut: prüft nur gegen die Fläche aller Bildschirme zusammen; reicht für abgesteckte Zweitbildschirme.
     private void RestorePlace(WindowPlace? p)
     {
-        if (p is null || p.Width < MinWidth || p.Height < MinHeight || double.IsNaN(p.Left)) return;
+        if (p is null || !double.IsFinite(p.Left) || !double.IsFinite(p.Top) || !(p.Width > 0) || !(p.Height > 0)) return;
         var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
         if (!screen.IntersectsWith(new Rect(p.Left + 40, p.Top, Math.Max(1, p.Width - 80), 32))) return;
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = p.Left;
         Top = p.Top;
-        Width = p.Width;
-        Height = p.Height;
+        Width = Math.Max(MinWidth, p.Width);
+        Height = Math.Max(MinHeight, p.Height);
         if (p.Maximized) WindowState = WindowState.Maximized;
     }
 

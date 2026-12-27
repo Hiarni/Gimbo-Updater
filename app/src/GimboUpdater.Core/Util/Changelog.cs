@@ -5,7 +5,13 @@ namespace GimboUpdater.Core.Util;
 /// <summary>Eingebauter Changelog, damit jede Version offline lesbar bleibt (auf GitHub bleibt nur das neueste Release).</summary>
 public static partial class Changelog
 {
-    public sealed record Entry(string Version, string[] Points, string[] Fixes);
+    public sealed record Entry(string Version, string[] Points, string[] Fixes)
+    {
+        /// <summary>Eine Zeile Vorschau; hat die Version nur Fehlerbehebungen, die erste davon.</summary>
+        public string Teaser => Points.FirstOrDefault() ?? Fixes.FirstOrDefault() ?? "";
+
+        public string FixesTitle => Fixes.Length == 1 ? L.T("1 Fehlerbehebung", "1 fix") : L.T($"{Fixes.Length} Fehlerbehebungen", $"{Fixes.Length} fixes");
+    }
 
     public static IReadOnlyList<Entry> Load(bool german)
     {

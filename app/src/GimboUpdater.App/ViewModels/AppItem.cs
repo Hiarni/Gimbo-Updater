@@ -1,5 +1,7 @@
-using System.Net.Http;
 using System.Diagnostics;
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -31,7 +33,7 @@ public sealed partial class AppItem : ObservableObject
         _owner = owner;
         Info = info;
         Icon = LoadIcon(info.Repo);
-        Portable = new SaveJob(http, info.Owner, info.Repo, () => Release?.Portable);
+        Portable = new SaveJob(http, info.Owner, info.Repo, () => Release?.Portable, owner.SaveFinished);
     }
 
     /// <summary>Portable ZIP in „Downloads“ speichern.</summary>
@@ -73,6 +75,9 @@ public sealed partial class AppItem : ObservableObject
     /// <summary>Die Aufgabe sieht die App laufen, die Oberfläche nicht (andere Sitzung): erst dann wieder fragen.</summary>
     public DateTime? RetryAt { get; set; }
 
+    /// <summary>Die Windows-Nachfrage nach Adminrechten wurde abgelehnt.</summary>
+    public bool Declined { get; set; }
+
     public CancellationTokenSource? Cancel { get; set; }
 
     public bool IsInstalled => Installed is not null;
@@ -82,7 +87,7 @@ public sealed partial class AppItem : ObservableObject
     public bool ShowProgress => State == ItemState.Downloading;
     public bool HasNews => State is ItemState.Update or ItemState.Waiting && Release is { News.Length: > 0 };
     public string[] News => Release?.News ?? [];
-    public string NewsHead => L.T($"Was ist neu in {Release?.VersionText}", $"What's new in {Release?.VersionText}");
+    public string NewsHead => L.T($"Neuerungen in {Release?.VersionText}", $"What's new in {Release?.VersionText}");
 
     public bool ShowArrow => State is ItemState.Update or ItemState.Waiting or ItemState.Failed && HasUpdate;
     public string OldVersion => ShowArrow ? Installed!.VersionText : "";
@@ -104,11 +109,11 @@ public sealed partial class AppItem : ObservableObject
 
     public string Chip => State switch
     {
-        ItemState.Update => L.T("Neu", "New"),
-        ItemState.Waiting => L.T("Wartet", "Waiting"),
-        ItemState.Current => L.T("Aktuell", "Up to date"),
-        ItemState.Failed => L.T("Fehler", "Error"),
-        ItemState.Unknown when Installed is not null && Error is { Length: > 0 } => L.T("Nicht geprüft", "Not checked"),
+        ItemState.Update => L.T("NEU", "NEW"),
+        ItemState.Waiting => L.T("WARTET", "WAITING"),
+        ItemState.Current => L.T("AKTUELL", "UP TO DATE"),
+        ItemState.Failed => L.T("FEHLER", "ERROR"),
+        ItemState.Unknown when Installed is not null && Error is { Length: > 0 } => L.T("NICHT GEPRÜFT", "NOT CHECKED"),
         _ => "",
     };
 
@@ -147,6 +152,15 @@ public sealed partial class AppItem : ObservableObject
         ? L.T($"{Name} {r.VersionText} laden, prüfen und still installieren", $"Download, verify and silently install {Name} {r.VersionText}")
         : Info.Description;
 
+    /// <summary>Hinweis am schlichten Knopf: was ein Klick tut.</summary>
+    public string PrimaryTip => State switch
+    {
+        ItemState.Waiting => L.T($"{Name} schließen, aktualisieren und danach wieder starten", $"Close {Name}, update it and start it again"),
+        ItemState.NotInstalled => L.T($"{Name} laden und das Setup öffnen", $"Download {Name} and open its setup"),
+        ItemState.Failed => L.T("Noch einmal laden und installieren", "Download and install again"),
+        _ => L.T($"{Name} starten", $"Start {Name}"),
+    };
+
     partial void OnStateChanged(ItemState value) => Refresh();
     partial void OnInstalledChanged(Installed? value) => Refresh();
     partial void OnReleaseChanged(Release? value) => Refresh();
@@ -159,7 +173,7 @@ public sealed partial class AppItem : ObservableObject
                  {
                      nameof(HasUpdate), nameof(IsBusy), nameof(CanCancel), nameof(ShowProgress), nameof(HasNews), nameof(News), nameof(NewsHead),
                      nameof(ShowArrow), nameof(OldVersion), nameof(NewVersion), nameof(Detail), nameof(Chip), nameof(ChipKind),
-                     nameof(PrimaryText), nameof(PrimaryAccent), nameof(ShowPrimary), nameof(ShowMore), nameof(Tip),
+                     nameof(PrimaryText), nameof(PrimaryAccent), nameof(ShowPrimary), nameof(ShowMore), nameof(Tip), nameof(PrimaryTip),
                      nameof(ShowAccentPrimary), nameof(ShowPlainPrimary), nameof(Arrow), nameof(CanPortable), nameof(PortableTip),
                  })
             OnPropertyChanged(p);
@@ -203,6 +217,16 @@ public sealed partial class AppItem : ObservableObject
 
     [RelayCommand]
     private void ToggleNews() => NewsOpen = !NewsOpen;
+
+    /// <summary>„…“: Menü unter dem Knopf.</summary>
+    [RelayCommand]
+    private void More(UIElement button)
+    {
+        var menu = Menus.ForApp(_owner, this);
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
 
     [RelayCommand]
     private void CancelDownload() => Cancel?.Cancel();

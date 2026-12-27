@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using GimboUpdater.App.ViewModels;
@@ -8,38 +10,82 @@ using GimboUpdater.Core.Util;
 
 namespace GimboUpdater.App;
 
-/// <summary>--screenshots &lt;Ordner&gt; [--lang en] [--theme light]: Beispieldaten, Fenster und Karte als PNG, dann Ende.</summary>
+/// <summary>--screenshots &lt;Ordner&gt; [--lang en]: Beispieldaten, Fenster, Karte, Menüs und Meldungen als PNG, dann Ende.</summary>
 internal static class Screenshots
 {
     public static async Task RunAsync(string folder)
     {
-        App.Vm.SetDemo(Fill);
+        var vm = App.Vm;
+        vm.SetDemo(Fill);
         var w = (MainWindow)Application.Current.MainWindow!;
         w.WindowStartupLocation = WindowStartupLocation.Manual;
         w.Left = 40;
         w.Top = 40;
         w.Width = 1280;
-        w.Height = 820;
+        w.Height = 960;
         w.Show();
-        await Settle();
-        await Shoot(w, Path.Combine(folder, "apps.png"));
-        w.ShowPage("settings");
-        await Settle();
-        await Shoot(w, Path.Combine(folder, "settings.png"));
+        await Window("home", "overview");
+        await Window("apps", "apps");
+        vm.NavLabels = false; // schmale Seitenleiste zeigen
+        vm.ShowNotice(L.T("In Downloads gespeichert: Gimbo-Backup-v2.9.0.zip", "Saved to Downloads: Gimbo-Backup-v2.9.0.zip"));
+        vm.NoticeHasFolder = true;
+        w.Width = 1000;
+        await Window("home", "compact");
+        vm.CloseNoticeCommand.Execute(null);
+        vm.NavLabels = true;
+        w.Width = 1280;
+        w.Height = 820;
+        await Window("settings", "settings");
+        w.SettingsPage.ShowTab("updates");
+        await Shot(w, "updates");
+        w.SettingsPage.ShowTab("about");
+        await Shot(w, "about");
 
-        var flyout = new Flyout();
         TrayPane.Pinned = true;
+        var flyout = new Flyout();
         flyout.Show();
-        await Settle();
-        await Shoot(flyout, Path.Combine(folder, "flyout.png"));
+        await Shot(flyout, "flyout");
         flyout.CloseOnce();
 
-        var menu = new TrayMenu();
-        menu.Show();
-        await Settle();
-        await Shoot(menu, Path.Combine(folder, "menu.png"));
-        menu.CloseOnce();
+        var backup = vm.Items.First(i => i.Repo == "Gimbo-Backup");
+        await Menu(Menus.ForTray(vm), "menu");
+        await Menu(Menus.ForApp(vm, backup), "menu-app");
+
+        await Card("toast", "New", L.T("3 Updates für Gimbo-Apps", "3 updates for Gimbo apps"), "Backup 2.9.0 · " + L.T("Konverter", "Converter") + " 4.1.0 · Viewer 1.2.0");
+        await Card("toast-done", "Ok", L.T("Gimbo Backup aktualisiert", "Gimbo Backup updated"), L.T("Version 2.9.0 ist installiert.", "Version 2.9.0 is installed."));
+        await Card("toast-error", "Error", L.T("Gimbo Backup nicht aktualisiert", "Gimbo Backup not updated"), L.T("Die Signatur stimmt nicht. Es wurde nichts installiert.", "The signature does not match. Nothing was installed."));
         App.Quit();
+
+        async Task Window(string page, string name)
+        {
+            w.ShowPage(page);
+            await Shot(w, name);
+        }
+
+        async Task Shot(Window window, string name)
+        {
+            await Settle();
+            Shoot((FrameworkElement)window.Content, Path.Combine(folder, name + ".png"));
+        }
+
+        async Task Menu(ContextMenu menu, string name)
+        {
+            menu.StaysOpen = true;
+            menu.PlacementTarget = w;
+            menu.Placement = PlacementMode.Center;
+            menu.IsOpen = true;
+            await Settle();
+            Shoot(menu, Path.Combine(folder, name + ".png"));
+            menu.IsOpen = false;
+        }
+
+        async Task Card(string name, string kind, string title, string text)
+        {
+            var toast = new Toast(kind, title, text);
+            toast.Show();
+            await Shot(toast, name);
+            toast.CloseOnce();
+        }
     }
 
     private static void Fill(MainViewModel vm)
@@ -77,14 +123,11 @@ internal static class Screenshots
         Set("Gimbo-Air", "1.2.0", "1.2.0", 0, false);
         Set("Gimbo-Updater", "1.2.2", "1.2.2", 0, true);
         Set("Gimbo-Covery", null, "1.0.2", 0, true);
-        Set("Gimbo-Bench", null, "1.3.0", 0, false);
         Set("Gimbo-Audioman", null, "1.0.1", 0, false);
         Set("Gimbo-Locker", null, "1.1.0", 0, true);
         Set("Gimbo-Stats", null, "2.4.0", 0, false);
         Set("GUI-for-IPBan", null, "1.5.0", 0, true);
         Set("Materialmanager", null, "0.3.1", 0, false);
-
-        vm.Items.First(i => i.Repo == "Materialmanager").Portable.ShowSaved("Materialmanager-v0.3.1-Portable-win-x64.zip", true);
 
         // weitere Downloads wie auf GitHub
         foreach (var (repo, version, signed) in new (string, string?, bool)[]
@@ -109,28 +152,18 @@ internal static class Screenshots
         await Application.Current.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
-    private static Task Shoot(Window w, string file)
+    /// <summary>Immer doppelte Auflösung, unabhängig vom Bildschirm: scharf auf der Website und auf hochauflösenden Bildschirmen.</summary>
+    private static void Shoot(FrameworkElement root, string file)
     {
-        // immer doppelte Auflösung, unabhängig vom Bildschirm: scharf auf der Website und auf hochauflösenden Bildschirmen
         const double scale = 2;
-        var root = (FrameworkElement)w.Content;
-        var size = new Size(root.ActualWidth, root.ActualHeight);
-        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale),
-            96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        // Hintergrund des Fensters mitmalen (Fluent malt ihn am Fenster, nicht am Inhalt)
-        var dv = new DrawingVisual();
-        using (var dc = dv.RenderOpen())
-        {
-            var bg = w.Background is SolidColorBrush { Color.A: > 0 } b ? b
-                : (Brush)Application.Current.FindResource("ApplicationBackgroundBrush");
-            dc.DrawRectangle(bg, null, new Rect(size));
-            dc.DrawRectangle(new VisualBrush(root), null, new Rect(size));
-        }
-        bmp.Render(dv);
+        // samt Rand: darin liegt bei Karten und Menüs der Schatten
+        var m = root.Margin;
+        var size = new Size(root.ActualWidth + m.Left + m.Right, root.ActualHeight + m.Top + m.Bottom);
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(root);
         var enc = new PngBitmapEncoder();
         enc.Frames.Add(BitmapFrame.Create(bmp));
         using var fs = File.Create(file);
         enc.Save(fs);
-        return Task.CompletedTask;
     }
 }

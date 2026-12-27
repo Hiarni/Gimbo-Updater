@@ -1,0 +1,129 @@
+<UserControl x:Class="GimboUpdater.App.Pages.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:GimboUpdater.App"
+             xmlns:c="clr-namespace:GimboUpdater.App.Controls"
+             xmlns:b="clr-namespace:GimboUpdater.App.Behaviors"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" b:Wheel.ScrollPage="True" Focusable="False">
+        <StackPanel MaxWidth="{StaticResource PageMedium}" Margin="40,4,40,40">
+            <!-- Kopf: Ring mit dem Anteil aktueller Apps, daneben Zustand und die beiden Hauptknöpfe -->
+            <Grid Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid x:Name="Ring" Width="280" Height="270" Margin="0,0,44,0">
+                    <Ellipse Width="230" Height="230" IsHitTestVisible="False">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Offset="0" Color="#604F8BEF" />
+                                <GradientStop Offset="1" Color="#004F8BEF" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <c:ScoreRing Fraction="{Binding CurrentFraction}" Thickness="15" />
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource Caps}" FontSize="12.5" Text="{local:T 'AKTUELL', 'UP TO DATE'}" />
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource Display}" Text="{Binding RingText}" />
+                        <TextBlock HorizontalAlignment="Center" Style="{StaticResource Muted}" FontSize="13" Text="{Binding RingSub}" />
+                    </StackPanel>
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Caps}" Text="{local:T 'ALLE GIMBO-APPS AUF DIESEM PC', 'EVERY GIMBO APP ON THIS PC'}" />
+                    <TextBlock x:Name="Head" Margin="0,4,0,8" Style="{StaticResource H1}" FontSize="38" TextWrapping="Wrap" Text="{Binding Headline}" />
+                    <TextBlock Style="{StaticResource Muted}" FontSize="14" TextWrapping="Wrap" Text="{Binding PageSub}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding CheckError, Converter={StaticResource Vis}}">
+                        <ui:SymbolIcon Margin="0,0,8,0" FontSize="16" Foreground="{StaticResource WarnBrush}" Symbol="Warning24" />
+                        <TextBlock Style="{StaticResource Body}" Text="{Binding CheckError}" />
+                    </StackPanel>
+                    <WrapPanel Margin="0,22,0,0">
+                        <Button Height="52" Margin="0,0,12,8" Padding="28,0" FontSize="15" Style="{StaticResource GoButton}" Command="{Binding UpdateAllCommand}"
+                                Visibility="{Binding HasUpdates, Converter={StaticResource Vis}}" IsEnabled="{Binding CanUpdateAll}"
+                                ToolTip="{local:T 'Alle Updates laden, prüfen und installieren; laufende Apps werden dafür geschlossen', 'Download, verify and install every update; running apps are closed for it'}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Margin="0,0,10,0" FontSize="20" Foreground="{StaticResource GoText}" Symbol="ArrowDownload24" />
+                                <TextBlock Text="{local:T 'Alle aktualisieren', 'Update all'}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Height="52" Margin="0,0,0,8" Padding="24,0" FontSize="14" Command="{Binding CheckCommand}" IsEnabled="{Binding IsChecking, Converter={StaticResource Not}}"
+                                ToolTip="{local:T 'Jetzt auf GitHub nach neuen Versionen suchen', 'Look for new versions on GitHub now'}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource GoButton}">
+                                    <Setter Property="Tag" Value="{StaticResource GoText}" />
+                                    <Style.Triggers>
+                                        <!-- gibt es Updates, ist „Alle aktualisieren“ der helle Knopf -->
+                                        <DataTrigger Binding="{Binding HasUpdates}" Value="True">
+                                            <Setter Property="Template" Value="{StaticResource PillGhost}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Text1}" />
+                                            <Setter Property="FontWeight" Value="Normal" />
+                                            <Setter Property="Tag" Value="{StaticResource Text1}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Margin="0,0,9,0" FontSize="18" Symbol="ArrowClockwise24" Foreground="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <TextBlock Text="{local:T 'Jetzt prüfen', 'Check now'}" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </Grid>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16" Padding="20,16,20,8" Visibility="{Binding Updates.Count, Converter={StaticResource Vis}}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Muted}" Text="{Binding UpdatesSize}" />
+                        <TextBlock Style="{StaticResource H2}" Text="Updates" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Updates}" ItemTemplate="{StaticResource AppRow}" Style="{StaticResource Rows}" />
+                </StackPanel>
+            </Border>
+
+            <Grid x:Name="Tiles">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="RecentGap" Width="16" />
+                    <ColumnDefinition x:Name="RecentCol" Width="1.5*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Card}" Padding="20,18">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Margin="0,0,9,0" Fill="{StaticResource OkBrush}" />
+                            <TextBlock Style="{StaticResource Body}" FontFamily="{StaticResource NumFont}" FontWeight="SemiBold" Foreground="{StaticResource Text2}" Text="{local:T 'Installiert', 'Installed'}" />
+                        </StackPanel>
+                        <TextBlock Margin="0,10,0,2" Style="{StaticResource Num}" FontSize="34" Text="{Binding InstalledCount}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="{Binding CurrentText}" />
+                        <c:Meter Height="6" Margin="0,12,0,0" Value="{Binding CurrentFraction}" Fill="{StaticResource OkBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,18">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Margin="0,0,9,0" Fill="{StaticResource TealBrush}" />
+                            <TextBlock Style="{StaticResource Body}" FontFamily="{StaticResource NumFont}" FontWeight="SemiBold" Foreground="{StaticResource Text2}" Text="{local:T 'Noch nicht installiert', 'Not installed yet'}" />
+                        </StackPanel>
+                        <TextBlock Margin="0,10,0,2" Style="{StaticResource Num}" FontSize="34" Text="{Binding MissingCount}" />
+                        <TextBlock Style="{StaticResource Muted}" Text="{local:T 'weitere Apps für Windows', 'more apps for Windows'}" />
+                        <c:Meter Height="6" Margin="0,12,0,0" Value="{Binding MissingFraction}" Fill="{StaticResource TealBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="RecentCard" Grid.Column="4" Style="{StaticResource Card}" Padding="20,16,20,10">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,4" Style="{StaticResource H2}" Text="{local:T 'Zuletzt', 'Recent'}" />
+                        <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource HistoryLine}" Style="{StaticResource Rows}" />
+                        <TextBlock Margin="0,4,0,8" Style="{StaticResource Muted}" TextWrapping="Wrap" Visibility="{Binding Recent.Count, Converter={StaticResource NotVis}}"
+                                   Text="{local:T 'Hier stehen die letzten Updates, sobald eines installiert wurde.', 'The latest updates appear here once one has been installed.'}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -24,13 +24,6 @@ public enum AppPolicy
     Ignore,
 }
 
-public enum ThemeChoice
-{
-    System,
-    Light,
-    Dark,
-}
-
 public sealed class AppOverride
 {
     public AppPolicy Policy { get; set; }
@@ -62,7 +55,9 @@ public sealed class AppSettings
     public int CheckHours { get; set; } = 6;
     public bool Notify { get; set; } = true;
     public bool ShowAvailable { get; set; } = true;
-    public ThemeChoice Theme { get; set; } = ThemeChoice.System;
+    /// <summary>Seitenleiste mit Beschriftung (breit) oder nur Symbole (schmal).</summary>
+    public bool NavLabels { get; set; } = true;
+
     public UiLanguage Language { get; set; } = UiLanguage.Auto;
     public Dictionary<string, AppOverride> Apps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public DateTime? LastCheck { get; set; }

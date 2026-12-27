@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Media;
 using GimboUpdater.Core.Util;
 
 namespace GimboUpdater.App;
@@ -13,12 +12,6 @@ public partial class Flyout : TrayPane
     {
         InitializeComponent();
         DataContext = App.Vm;
-        OpenButton.Content = IconText("\uE8A7", L.T("Fenster öffnen", "Open window"));
-        AllButton.Content = L.T("Alle aktualisieren", "Update all");
-        QuitButton.Content = IconText("\uE7E8", L.T("Beenden", "Exit"));
-        var ok = (SolidColorBrush)FindResource("OkBrush");
-        GoodIcon.Background = new SolidColorBrush(Color.FromArgb(0x30, ok.Color.R, ok.Color.G, ok.Color.B));
-        GoodIcon.Child = Glyph("\uE73E", 14, ok);
         App.Vm.SummaryChanged += Refresh;
         Closed += (_, _) => App.Vm.SummaryChanged -= Refresh;
         Refresh();
@@ -29,27 +22,35 @@ public partial class Flyout : TrayPane
     private void Refresh()
     {
         var vm = App.Vm;
-        Dot.Fill = DotBrush();
+        StateText.Text = vm.Busy is not null ? L.T("Arbeitet", "Working")
+            : vm.IsChecking ? L.T("Sucht", "Checking")
+            : vm.UpdateCount > 0 ? L.T(vm.UpdateCount == 1 ? "1 Update" : $"{vm.UpdateCount} Updates", vm.UpdateCount == 1 ? "1 update" : $"{vm.UpdateCount} updates")
+            : vm.CheckError is { Length: > 0 } ? L.T("Nicht erreichbar", "Not reachable")
+            : vm.Headline;
+        // nur bei echter Änderung neu setzen: sonst baut die Liste beim Laden mit jedem Fortschritt ihre Zeilen neu
         var list = vm.Updates.Take(MaxRows).ToList();
-        UpdateList.ItemsSource = list;
-        UpdateList.Visibility = list.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (UpdateList.ItemsSource is not List<ViewModels.AppItem> old || !old.SequenceEqual(list)) UpdateList.ItemsSource = list;
+        UpdatePart.Visibility = Vis(list.Count > 0);
+        GoodPart.Visibility = Vis(list.Count == 0);
+        GoodSub.Text = vm.CheckError is { Length: > 0 } error ? error : vm.IsChecking ? L.T("Sucht nach Updates …", "Checking for updates …")
+            : vm.Settings.LastCheck is { } t ? L.T($"Geprüft {ViewModels.MainViewModel.When(t)}", $"Checked {ViewModels.MainViewModel.When(t)}") : L.T("Noch nicht geprüft", "Not checked yet");
         var more = vm.Updates.Count - list.Count;
-        MoreUpdates.Visibility = more > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MoreUpdates.Visibility = Vis(more > 0);
         MoreUpdates.Content = L.T($"und {more} weitere im Fenster …", $"and {more} more in the window …");
-        AllGood.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        // Fußleiste: bei Updates „Alle aktualisieren“, sonst „Beenden“ (wie bei Gimbo Air)
-        var many = vm.UpdateCount > 1 && vm.Busy is null;
-        AllButton.Visibility = many ? Visibility.Visible : Visibility.Collapsed;
-        QuitButton.Visibility = many ? Visibility.Collapsed : Visibility.Visible;
+        AllButton.Visibility = Vis(vm.HasUpdates);
+        AllButton.Content = vm.UpdateCount == 1 ? L.T("Aktualisieren", "Update") : L.T("Alle aktualisieren", "Update all");
+        CheckButton.Visibility = Vis(!vm.HasUpdates);
+
+        static Visibility Vis(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OnOpen(object sender, RoutedEventArgs e)
+    private void OnOpen(object sender, RoutedEventArgs e) => Go("home");
+
+    private void OnOpenApps(object sender, RoutedEventArgs e) => Go("apps");
+
+    private void Go(string page)
     {
         CloseOnce();
-        App.ShowWindow("apps");
+        App.ShowWindow(page);
     }
-
-    private void OnAll(object sender, RoutedEventArgs e) => App.Vm.UpdateAllCommand.Execute(null);
-
-    private void OnQuit(object sender, RoutedEventArgs e) => App.Quit();
 }

@@ -8,28 +8,28 @@ using GimboUpdater.Core.Util;
 namespace GimboUpdater.App.ViewModels;
 
 /// <summary>Eine Release-Datei in „Downloads“ speichern (portable ZIP, APK) und danach im Ordner zeigen. Nie ausführen.</summary>
-public sealed partial class SaveJob(HttpClient http, string owner, string repo, Func<ReleaseAsset?> asset) : ObservableObject
+public sealed partial class SaveJob(HttpClient http, string owner, string repo, Func<ReleaseAsset?> asset, Action<SaveJob> finished) : ObservableObject
 {
     private CancellationTokenSource? _cancel;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNote), nameof(ShowFolder))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNote))]
     private bool _busy;
 
+    /// <summary>0 … 1.</summary>
     [ObservableProperty]
     private double _progress;
 
-    /// <summary>Zeile unter dem Eintrag: Fortschritt, gespeichert oder Fehler.</summary>
+    /// <summary>Fortschritt, gespeichert oder Fehler. Gespeichert steht nur in der Leiste unten im Fenster, der Rest auch unter dem Eintrag.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNote))]
     private string? _note;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowFolder))]
+    [ObservableProperty]
     private string? _path;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNote))]
     private bool _failed;
 
-    public bool HasNote => Note is { Length: > 0 };
-    public bool ShowFolder => !Busy && Path is not null;
+    public bool HasNote => (Busy || Failed) && Note is { Length: > 0 };
 
     [RelayCommand]
     private async Task Start()
@@ -46,7 +46,7 @@ public sealed partial class SaveJob(HttpClient http, string owner, string repo, 
             var path = await FileSaver.SaveAsync(http, owner, repo, a, FileSaver.DownloadsFolder,
                 new Progress<(long Done, long Total)>(p =>
                 {
-                    Progress = p.Total > 0 ? 100.0 * p.Done / p.Total : 0;
+                    Progress = p.Total > 0 ? (double)p.Done / p.Total : 0;
                     Note = L.T($"wird geladen … {Installer.SizeText(p.Done)} von {Installer.SizeText(p.Total)}",
                                $"downloading … {Installer.SizeText(p.Done)} of {Installer.SizeText(p.Total)}");
                 }), _cancel.Token);
@@ -68,6 +68,7 @@ public sealed partial class SaveJob(HttpClient http, string owner, string repo, 
             _cancel.Dispose();
             _cancel = null;
             Busy = false;
+            if (Note is not null) finished(this);
         }
     }
 
@@ -80,12 +81,5 @@ public sealed partial class SaveJob(HttpClient http, string owner, string repo, 
         if (Path is not { } p || !File.Exists(p)) return;
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{p}\"") { UseShellExecute = false })?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { }
-    }
-
-    /// <summary>Für die Bildschirmfotos: gespeichert zeigen, ohne etwas zu laden.</summary>
-    public void ShowSaved(string name, bool signed)
-    {
-        Path = name;
-        Note = L.T($"In Downloads gespeichert: {name}", $"Saved to Downloads: {name}") + (signed ? "" : L.T(" · nicht signiert", " · not signed"));
     }
 }

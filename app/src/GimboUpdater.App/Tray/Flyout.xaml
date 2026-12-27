@@ -3,114 +3,86 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:GimboUpdater.App"
         xmlns:vm="clr-namespace:GimboUpdater.App.ViewModels"
-        Title="Gimbo Updater" Width="370">
-    <Border BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+        xmlns:c="clr-namespace:GimboUpdater.App.Controls"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="Gimbo Updater" Width="392">
+    <Border Margin="14" Padding="18,16" Background="{StaticResource Bg1}" BorderBrush="{StaticResource Stroke2}" BorderThickness="1" CornerRadius="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.6" Color="Black" />
+        </Border.Effect>
         <StackPanel>
-            <Rectangle Height="3" Fill="{StaticResource UpdGradient}" />
-            <DockPanel Margin="16,14,16,12">
-                <Grid Width="42" Height="42" Margin="0,0,12,0">
-                    <Ellipse Fill="{StaticResource UpdGradient}" />
-                    <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="18" Foreground="White" HorizontalAlignment="Center" />
-                </Grid>
-                <Button DockPanel.Dock="Right" Padding="9,7" VerticalAlignment="Center" Command="{Binding CheckCommand}"
-                        IsEnabled="{Binding IsChecking, Converter={StaticResource Not}}"
-                        ToolTip="{local:T 'Jetzt nach Updates suchen', 'Check for updates now'}">
-                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}" />
-                </Button>
-                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                    <TextBlock Text="{Binding Headline}" Style="{StaticResource Title}" FontSize="14" />
+            <DockPanel>
+                <Image DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,10,0" Source="/Assets/icon-256.png" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Border DockPanel.Dock="Right" Padding="9,3" VerticalAlignment="Center" Background="{StaticResource Bg3}" CornerRadius="10">
                     <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="Dot" Width="7" Height="7" Margin="0,1,6,0" />
-                        <TextBlock Text="{Binding StatusLine}" Style="{StaticResource Sub}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="240" />
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding DotKind, Converter={StaticResource Kind}}" />
+                        <TextBlock x:Name="StateText" FontSize="11.5" Foreground="{StaticResource Text2}" />
                     </StackPanel>
-                </StackPanel>
+                </Border>
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource H2}" Text="Gimbo Updater" />
             </DockPanel>
 
             <!-- Updates, höchstens vier; der Rest im Fenster -->
-            <ItemsControl x:Name="UpdateList" Focusable="False">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:AppItem}">
-                        <Border Style="{StaticResource Card}" Padding="10,9">
-                            <DockPanel>
-                                <Image Source="{Binding Icon}" Width="30" Height="30" Margin="0,0,11,0" RenderOptions.BitmapScalingMode="HighQuality" />
-                                <Button DockPanel.Dock="Right" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}" Style="{StaticResource AccentButton}"
-                                        Padding="10,4" VerticalAlignment="Center" Visibility="{Binding ShowAccentPrimary, Converter={StaticResource Vis}}" />
-                                <Button DockPanel.Dock="Right" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}"
-                                        Padding="10,4" VerticalAlignment="Center" Visibility="{Binding ShowPlainPrimary, Converter={StaticResource Vis}}" />
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Title}" FontSize="12.5" />
-                                    <TextBlock Style="{StaticResource Sub}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding OldVersion, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" Foreground="{StaticResource UpdGlyph}" /><Run Text="{Binding NewVersion, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Detail, Mode=OneWay}" />
-                                    </TextBlock>
-                                    <ProgressBar Style="{StaticResource Bar}" Value="{Binding Progress, Mode=OneWay}" Visibility="{Binding ShowProgress, Converter={StaticResource Vis}}" />
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button x:Name="MoreUpdates" Style="{StaticResource Link}" Margin="14,-4,14,8" HorizontalAlignment="Left" Click="OnOpen" />
+            <StackPanel x:Name="UpdatePart">
+                <TextBlock Margin="0,16,0,2" Style="{StaticResource Caps}" Text="UPDATES" />
+                <ItemsControl x:Name="UpdateList" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:AppItem}">
+                            <StackPanel Margin="0,8,0,0">
+                                <DockPanel>
+                                    <Image DockPanel.Dock="Left" Width="30" Height="30" Margin="0,0,11,0" Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <Button DockPanel.Dock="Right" Height="30" Margin="10,0,0,0" Padding="14,0" FontSize="12.5" VerticalAlignment="Center" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}"
+                                            Style="{StaticResource GoButton}" ToolTip="{Binding Tip}" Visibility="{Binding ShowAccentPrimary, Converter={StaticResource Vis}}" />
+                                    <Button DockPanel.Dock="Right" Height="30" Margin="10,0,0,0" Padding="13,0" FontSize="12.5" VerticalAlignment="Center" Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}"
+                                            Style="{StaticResource Ghost}" ToolTip="{Binding PrimaryTip}" Visibility="{Binding ShowPlainPrimary, Converter={StaticResource Vis}}" />
+                                    <Button DockPanel.Dock="Right" Height="30" Margin="10,0,0,0" Padding="13,0" FontSize="12.5" VerticalAlignment="Center" Content="{local:T 'Abbrechen', 'Cancel'}" Command="{Binding CancelDownloadCommand}"
+                                            Style="{StaticResource StopButton}" Visibility="{Binding CanCancel, Converter={StaticResource Vis}}" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource Body}" FontSize="13" FontWeight="SemiBold" Text="{Binding Name}" />
+                                        <TextBlock Style="{StaticResource Muted}" FontSize="12"><Run Text="{Binding OldVersion, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" Foreground="{StaticResource Text3}" /><Run Text="{Binding NewVersion, Mode=OneWay}" Foreground="{StaticResource Text1}" FontWeight="SemiBold" /><Run Text="{Binding Detail, Mode=OneWay}" /></TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                                <c:Meter Height="5" Margin="41,6,0,0" Value="{Binding Progress}" Fill="{StaticResource AccentGrad}" Visibility="{Binding ShowProgress, Converter={StaticResource Vis}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="MoreUpdates" Margin="41,6,0,0" Style="{StaticResource Link}" Click="OnOpenApps" />
+            </StackPanel>
 
-            <!-- Alles aktuell: kurze Übersicht statt leerer Fläche -->
-            <Border x:Name="AllGood" Style="{StaticResource Card}">
+            <!-- Alles aktuell: Zahl statt leerer Fläche -->
+            <Border x:Name="GoodPart" Margin="0,14,0,0" Style="{StaticResource Inset}">
                 <DockPanel>
-                    <Border x:Name="GoodIcon" Style="{StaticResource Bubble}" />
+                    <TextBlock DockPanel.Dock="Left" Margin="0,0,14,0" VerticalAlignment="Center" Style="{StaticResource Num}" FontSize="30" Text="{Binding CurrentCount}" />
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding InstalledSummary}" Style="{StaticResource Title}" FontSize="12.5" />
-                        <TextBlock Text="{Binding AvailableSummary}" Style="{StaticResource Sub}" />
+                        <TextBlock Style="{StaticResource Body}" FontSize="13" FontWeight="SemiBold" Text="{local:T 'Apps installiert und aktuell', 'apps installed and up to date'}" />
+                        <TextBlock x:Name="GoodSub" Style="{StaticResource Muted}" FontSize="12" />
                     </StackPanel>
                 </DockPanel>
             </Border>
 
             <StackPanel Visibility="{Binding Recent.Count, Converter={StaticResource Vis}}">
-                <TextBlock Text="{local:T 'ZULETZT', 'RECENT'}" FontSize="11" FontWeight="SemiBold" Margin="16,2,12,2"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                <ItemsControl ItemsSource="{Binding Recent}" Margin="0,0,0,8" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:HistoryRow}">
-                            <DockPanel Margin="16,4">
-                                <Border Width="28" Height="28" CornerRadius="14" Margin="0,0,12,0">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#304CB860" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Ok}" Value="False">
-                                                    <Setter Property="Background" Value="#30E06C6C" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding Glyph}" FontSize="12" HorizontalAlignment="Center">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                <Setter Property="Foreground" Value="{StaticResource OkBrush}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Ok}" Value="False">
-                                                        <Setter Property="Foreground" Value="{StaticResource ErrBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" Style="{StaticResource Title}" FontSize="12.5" />
-                                    <TextBlock Text="{Binding Sub}" Style="{StaticResource Sub}" />
-                                </StackPanel>
-                            </DockPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <TextBlock Margin="0,16,0,0" Style="{StaticResource Caps}" Text="{local:T 'ZULETZT', 'RECENT'}" />
+                <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource HistoryLine}" Style="{StaticResource Rows}" />
             </StackPanel>
 
-            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="10"
-                    Background="{DynamicResource LayerFillColorDefaultBrush}">
-                <UniformGrid Columns="2">
-                    <Button x:Name="OpenButton" Margin="0,0,4,0" HorizontalAlignment="Stretch" Click="OnOpen" />
-                    <Button x:Name="AllButton" Margin="4,0,0,0" HorizontalAlignment="Stretch" Style="{StaticResource AccentButton}" Click="OnAll" />
-                    <Button x:Name="QuitButton" Margin="4,0,0,0" HorizontalAlignment="Stretch" Click="OnQuit" />
-                </UniformGrid>
-            </Border>
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource Ghost}" Click="OnOpen">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Margin="0,0,6,0" FontSize="15" Symbol="WindowNew24" />
+                        <TextBlock Text="{local:T 'Öffnen', 'Open'}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="AllButton" Grid.Column="2" Height="34" Padding="10,0" FontSize="13" Style="{StaticResource GoButton}" Command="{Binding UpdateAllCommand}" IsEnabled="{Binding CanUpdateAll}"
+                        ToolTip="{local:T 'Alle Updates laden, prüfen und installieren; laufende Apps werden dafür geschlossen', 'Download, verify and install every update; running apps are closed for it'}" />
+                <Button x:Name="CheckButton" Grid.Column="2" Height="34" Padding="10,0" FontSize="13" Style="{StaticResource GoButton}" Command="{Binding CheckCommand}" IsEnabled="{Binding IsChecking, Converter={StaticResource Not}}"
+                        Content="{local:T 'Jetzt prüfen', 'Check now'}" />
+            </Grid>
         </StackPanel>
     </Border>
 </local:TrayPane>

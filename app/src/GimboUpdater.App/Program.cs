@@ -24,15 +24,16 @@ public static class Program
     public static int Main(string[] args)
     {
         if (Portable && (args.Contains(AdminBridge.RunArg) || args.Contains(AdminBridge.RegisterArg))) return RefusedPortable;
-        return Run();
+        return Run(args.Any(AdminBridge.IsTaskArg));
     }
 
     // eigene Methode: WPF-Typen erst hier, nach der Prüfung
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int Run()
+    private static int Run(bool task)
     {
         var app = new App();
-        app.InitializeComponent();
+        // Aufgaben ohne Oberfläche (als SYSTEM oder erhöht) brauchen keine Stile: App.OnStartup beendet sie gleich wieder
+        if (!task) app.InitializeComponent();
         return app.Run();
     }
 }

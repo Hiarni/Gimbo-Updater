@@ -10,11 +10,11 @@ namespace GimboUpdater.App.ViewModels;
 /// <summary>Ein weiterer Download (Android-App, Erweiterung): Version zeigen und die Datei in „Downloads“ speichern.</summary>
 public sealed partial class ExtraItem : ObservableObject
 {
-    public ExtraItem(HttpClient http, ExtraInfo info)
+    public ExtraItem(MainViewModel owner, HttpClient http, ExtraInfo info)
     {
         Info = info;
         Icon = AppItem.LoadIcon(info.Icon);
-        Save = new SaveJob(http, info.Owner, info.Repo, () => Release?.Asset);
+        Save = new SaveJob(http, info.Owner, info.Repo, () => Release?.Asset, owner.SaveFinished);
     }
 
     public ExtraInfo Info { get; }

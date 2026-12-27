@@ -10,29 +10,29 @@ public partial class SettingsPage : UserControl
     {
         InitializeComponent();
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(L.Culture.IetfLanguageTag);
-        // schmal: rechte Spalte unter die linke
-        SizeChanged += (_, e) => Layout(e.NewSize.Width < 900);
+        foreach (var tab in new[] { TabGeneral, TabUpdates, TabAbout }) tab.Checked += (_, _) => Scroller.ScrollToTop();
     }
 
-    private bool? _narrow;
-
-    private void Layout(bool narrow)
+    /// <summary>general, updates oder about.</summary>
+    public void ShowTab(string tab) => (tab switch
     {
-        if (_narrow == narrow) return;
-        _narrow = narrow;
-        Grid.SetColumn(Right, narrow ? 0 : 2);
-        Grid.SetRow(Right, narrow ? 1 : 0);
-        Grid.SetColumnSpan(Left, narrow ? 3 : 1);
-        Grid.SetColumnSpan(Right, narrow ? 3 : 1);
-        Gap.Width = new GridLength(narrow ? 0 : 20);
-        RightCol.Width = narrow ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        Right.Margin = new Thickness(0, narrow ? 14 : 0, 0, 0);
-    }
+        "updates" => TabUpdates,
+        "about" => TabAbout,
+        _ => TabGeneral,
+    }).IsChecked = true;
 
     private void OnResetWindow(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.ResetPlace();
 
-    private void OnAllChanges(object sender, RoutedEventArgs e) =>
-        new ChangelogWindow(App.Vm.Changes) { Owner = Window.GetWindow(this) }.ShowDialog();
+    private void OnLicenses(object sender, RoutedEventArgs e)
+    {
+        var show = LicenseText.Visibility != Visibility.Visible;
+        if (show && LicenseText.Text.Length == 0) LicenseText.Text = Read("THIRD-PARTY-NOTICES.txt") + "\n\n" + Read("LICENSE.txt");
+        LicenseText.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
-    private void OnGitHub(object sender, RoutedEventArgs e) => App.OpenUrl(App.Vm.Self.Info.RepoUrl.ToString());
+        static string Read(string name)
+        {
+            using var stream = typeof(App).Assembly.GetManifestResourceStream(name);
+            return stream is null ? "" : new StreamReader(stream).ReadToEnd();
+        }
+    }
 }

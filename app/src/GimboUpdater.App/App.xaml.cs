@@ -1,12 +1,14 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Media;
 using GimboUpdater.App.Services;
 using GimboUpdater.App.ViewModels;
 using GimboUpdater.Core.Admin;
 using GimboUpdater.Core.Apps;
 using GimboUpdater.Core.Settings;
 using GimboUpdater.Core.Util;
+using Wpf.Ui.Appearance;
 
 namespace GimboUpdater.App;
 
@@ -52,7 +54,8 @@ public partial class App : Application
         DispatcherUnhandledException += (_, ex) =>
         {
             ex.Handled = true;
-            Toast.Notify(L.T("Unerwarteter Fehler", "Unexpected error"), ex.Exception.Message, error: true);
+            if (Shots is not null) Fail(ex.Exception);
+            else Toast.Notify("Error", L.T("Unerwarteter Fehler", "Unexpected error"), ex.Exception.Message);
         };
         TaskScheduler.UnobservedTaskException += (_, ex) => ex.SetObserved();
 
@@ -83,25 +86,25 @@ public partial class App : Application
             settings = new AppSettings
             {
                 Language = Arg("--lang") == "en" ? UiLanguage.English : UiLanguage.German,
-                Theme = Arg("--theme") == "light" ? ThemeChoice.Light : ThemeChoice.Dark,
             };
         }
         L.Set(settings.Language);
         Thread.CurrentThread.CurrentCulture = L.Culture;
         Thread.CurrentThread.CurrentUICulture = L.Culture;
-        ApplyTheme(settings.Theme);
+        // Schalter und Auswahl folgen sonst der Windows-Akzentfarbe
+        ApplicationAccentColorManager.Apply(Color.FromRgb(0x8E, 0x99, 0xB0), ApplicationTheme.Dark);
 
         Vm = new MainViewModel(store, settings, demo: Shots is not null);
         MainWindow = new MainWindow();
 
         if (Shots is not null)
         {
-            _ = Screenshots.RunAsync(Shots);
+            _ = ShootAsync(Shots);
             return;
         }
 
         TrayIcon = new Tray();
-        Vm.Announce += (title, text) => Toast.Notify(title, text);
+        Vm.Announce += Toast.Notify;
         Vm.Detect();
         var admin = Vm.RefreshAdmin();
         Installer.Cleanup(MainViewModel.UserDownloads);
@@ -109,10 +112,29 @@ public partial class App : Application
         // still im Infobereich: Autostart und nach dem eigenen Update über die Admin-Aufgabe
         var selfUpdated = AdminBridge.ReadStatus().TryGetValue(Catalog.SelfRepo, out var st)
                           && st.Phase == AdminPhase.Installing && st.Version == VersionText && DateTime.UtcNow - st.At < TimeSpan.FromMinutes(10);
-        if (selfUpdated) Toast.Notify(L.T("Gimbo Updater aktualisiert", "Gimbo Updater updated"), L.T($"Version {VersionText} läuft.", $"Version {VersionText} is running."));
+        if (selfUpdated) Toast.Notify("Ok", L.T("Gimbo Updater aktualisiert", "Gimbo Updater updated"), L.T($"Version {VersionText} läuft.", $"Version {VersionText} is running."));
         else if (!args.Contains("--tray")) ShowWindow();
         // erst wissen, ob die Admin-Aufgabe da ist, sonst würde „Automatisch“ Apps unter „Programme“ mit UAC-Abfrage installieren
         _ = FirstCheckAsync(admin);
+    }
+
+    /// <summary>Fehler im Fotomodus nicht verschlucken: ausgeben und mit 1 beenden, sonst hängt der Bau auf GitHub.</summary>
+    private static async Task ShootAsync(string folder)
+    {
+        try
+        {
+            await Screenshots.RunAsync(folder);
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+        }
+    }
+
+    private static void Fail(Exception ex)
+    {
+        Console.Error.WriteLine(ex);
+        Environment.Exit(1);
     }
 
     private static async Task FirstCheckAsync(Task admin)
@@ -146,18 +168,6 @@ public partial class App : Application
         w.Topmost = true;
         w.Topmost = false;
         w.Focus();
-    }
-
-    public static void ApplyTheme(ThemeChoice theme)
-    {
-#pragma warning disable WPF0001
-        Current.ThemeMode = theme switch
-        {
-            ThemeChoice.Light => ThemeMode.Light,
-            ThemeChoice.Dark => ThemeMode.Dark,
-            _ => ThemeMode.System,
-        };
-#pragma warning restore WPF0001
     }
 
     public static void OpenUrl(string url)

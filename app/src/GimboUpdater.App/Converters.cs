@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Media;
 
 namespace GimboUpdater.App;
 
@@ -33,6 +34,35 @@ public sealed class EqualsConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is true && parameter is string s ? (targetType.IsEnum ? Enum.Parse(targetType, s) : s) : Binding.DoNothing;
+}
+
+/// <summary>Farbe zu einem Zustand: New blau (Update), Info türkis (Arbeit), Ok grün, Warn gelb, Error rot. Alpha macht daraus den blassen Grund.</summary>
+public sealed class KindBrush : IValueConverter
+{
+    public byte Alpha { get; set; } = 255;
+
+    public static string Key(string? kind) => kind switch
+    {
+        "New" => "BlueBrush",
+        "Info" => "TealBrush",
+        "Ok" => "OkBrush",
+        "Warn" => "WarnBrush",
+        "Error" => "ErrBrush",
+        _ => "Text3",
+    };
+
+    public static SolidColorBrush Of(string? kind, byte alpha = 255)
+    {
+        var brush = (SolidColorBrush)Application.Current.FindResource(Key(kind));
+        if (alpha == 255) return brush;
+        var soft = new SolidColorBrush(Color.FromArgb(alpha, brush.Color.R, brush.Color.G, brush.Color.B));
+        soft.Freeze();
+        return soft;
+    }
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => Of(value as string, Alpha);
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
 public sealed class NotConverter : IValueConverter

@@ -46,6 +46,9 @@ public static class AdminBridge
     public const string RegisterArg = "--register-task";
     public const string UnregisterArg = "--unregister-task";
 
+    /// <summary>Start ohne Oberfläche: Admin-Aufgabe, Einrichten oder Entfernen.</summary>
+    public static bool IsTaskArg(string arg) => arg is RunArg or RegisterArg or UnregisterArg;
+
     public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Gimbo Updater");
     public static string RequestDir => Path.Combine(DataDir, "requests");
     public static string StatusFile => Path.Combine(AppContext.BaseDirectory, "status.json");
@@ -321,7 +324,7 @@ public static class AdminBridge
     /// <summary>
     /// Kein Auslöser: die Aufgabe läuft nur, wenn die Oberfläche sie startet; Prozess ohne Fenster, höchstens eine Stunde.
     /// Als SYSTEM, nicht im Benutzerkonto: dessen Umgebungsvariablen (HKCU\Environment) darf jedes Programm des Kontos setzen
-    /// und so eine DLL in den Prozess mit Adminrechten laden lassen (wie beim Sensor-Helfer von Gimbo Bench).
+    /// und so eine DLL in den Prozess mit Adminrechten laden lassen.
     /// Angemeldete Benutzer dürfen die Aufgabe lesen und starten, ändern dürfen sie nur Administratoren.
     /// </summary>
     public static string TaskXml(string exe) => $"""
