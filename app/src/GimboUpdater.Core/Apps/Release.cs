@@ -47,7 +47,7 @@ public sealed class ReleaseClient
     public static HttpClient CreateHttp(string version, System.Net.IWebProxy? proxy = null)
     {
         var http = proxy is null ? new HttpClient() : new HttpClient(new SocketsHttpHandler { Proxy = proxy, UseProxy = true });
-        http.Timeout = TimeSpan.FromMinutes(20);
+        http.Timeout = TimeSpan.FromSeconds(60); // Abfragen ganz, Downloads nur bis zu den Kopfzeilen (danach FileSaver.FetchAsync)
         http.DefaultRequestHeaders.UserAgent.ParseAdd("GimboUpdater/" + version);
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         http.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
@@ -74,6 +74,8 @@ public sealed class ReleaseClient
         // erst die Atom-Liste (vor der API, damit eine Änderung dazwischen beim nächsten Mal auffällt)
         var feed = await FeedTagAsync(owner, repo, cached?.Feed, ct).ConfigureAwait(false);
         if (cached is { } known && feed is not null && feed == known.Feed) return known.Json;
+        // Liste neu, API aber noch beim alten Release (kurz nach dem Veröffentlichen): die Liste nicht merken, beim nächsten Mal noch einmal fragen
+        var moved = cached is { Feed.Length: > 0 };
 
         var url = $"https://api.github.com/repos/{owner}/{repo}/releases/latest";
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
@@ -97,7 +99,7 @@ public sealed class ReleaseClient
             if (resp.StatusCode == HttpStatusCode.NotModified && cached is { } same)
             {
                 json = same.Json;
-                lock (_cache) _cache[repo] = (same.ETag, same.Json, feed ?? "");
+                lock (_cache) _cache[repo] = (same.ETag, same.Json, moved ? "" : feed ?? "");
             }
             else if (resp.StatusCode == HttpStatusCode.NotFound)
             {
@@ -116,9 +118,22 @@ public sealed class ReleaseClient
                 if (!resp.IsSuccessStatusCode) throw new ReleaseException(ReleaseError.Offline, ((int)resp.StatusCode).ToString());
                 json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (resp.Headers.ETag?.ToString() is { Length: > 0 } etag)
-                    lock (_cache) _cache[repo] = (etag, json, feed ?? "");
+                    lock (_cache) _cache[repo] = (etag, json, moved && Tag(json) == Tag(cached!.Value.Json) ? "" : feed ?? "");
             }
             return json;
+        }
+    }
+
+    private static string? Tag(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

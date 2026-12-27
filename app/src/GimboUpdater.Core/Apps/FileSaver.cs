@@ -74,8 +74,26 @@ public static class FileSaver
     }
 
     /// <summary>Lädt <paramref name="url"/> nach <paramref name="file"/> und meldet den Fortschritt (geladene und gesamte Bytes).</summary>
-    internal static async Task FetchAsync(HttpClient http, Uri url, string file, long size, IProgress<(long Done, long Total)>? progress, CancellationToken ct)
+    /// <param name="stall">So lange darf nichts ankommen (Standard 60 s), dann ist es ein Fehler: nach Ruhezustand oder WLAN-Wechsel
+    /// merkt die Verbindung sonst nie, dass die Gegenstelle weg ist, und blockiert alle weiteren Updates.</param>
+    /// <exception cref="TimeoutException">Verbindung steht.</exception>
+    internal static async Task FetchAsync(HttpClient http, Uri url, string file, long size, IProgress<(long Done, long Total)>? progress, CancellationToken ct, TimeSpan? stall = null)
     {
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        try
+        {
+            await FetchAsync(http, url, file, size, progress, idle, stall ?? TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException(L.T("Die Verbindung zu GitHub steht, der Download wurde beendet.", "The connection to GitHub stalled, the download was stopped."));
+        }
+    }
+
+    private static async Task FetchAsync(HttpClient http, Uri url, string file, long size, IProgress<(long Done, long Total)>? progress, CancellationTokenSource idle, TimeSpan stall)
+    {
+        var ct = idle.Token;
+        idle.CancelAfter(stall);
         using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         resp.EnsureSuccessStatusCode();
         var total = resp.Content.Headers.ContentLength ?? size;
@@ -87,6 +105,7 @@ public static class FileSaver
         var last = Stopwatch.StartNew();
         while ((n = await src.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
         {
+            idle.CancelAfter(stall);
             await dst.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
             got += n;
             if (last.ElapsedMilliseconds > 150)

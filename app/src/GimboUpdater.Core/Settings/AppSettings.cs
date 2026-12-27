@@ -109,11 +109,14 @@ public sealed class SettingsStore
     public string File => Path.Combine(Folder, "settings.json");
     public string CacheFile => Path.Combine(Folder, "github-cache.json");
 
+    /// <summary>settings.json ließ sich nicht lesen (dauerhaft gesperrt): dann in dieser Sitzung auch nicht mit Standardwerten überschreiben.</summary>
+    private bool _unreadable;
+
     public AppSettings Load()
     {
         try
         {
-            if (System.IO.File.Exists(File) && JsonSerializer.Deserialize<AppSettings>(System.IO.File.ReadAllText(File), Json) is { } s)
+            if (System.IO.File.Exists(File) && JsonSerializer.Deserialize<AppSettings>(Retry(() => System.IO.File.ReadAllText(File)), Json) is { } s)
             {
                 s.Apps = new Dictionary<string, AppOverride>(s.Apps, StringComparer.OrdinalIgnoreCase);
                 s.Notified = new HashSet<string>(s.Notified, StringComparer.OrdinalIgnoreCase);
@@ -121,20 +124,45 @@ public sealed class SettingsStore
                 return s;
             }
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             // kaputte Datei: aufheben und mit Standard weiter
             try { System.IO.File.Copy(File, File + ".kaputt", true); } catch { }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _unreadable = true;
+        }
         return new AppSettings();
+    }
+
+    /// <summary>Virenscanner und Sicherungen halten die Datei oft nur einen Augenblick offen.</summary>
+    private static T Retry<T>(Func<T> action)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return action();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 6)
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 
     public void Save(AppSettings s)
     {
+        if (_unreadable) return;
         Directory.CreateDirectory(Folder);
         var tmp = File + ".tmp";
         System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(s, Json));
-        System.IO.File.Move(tmp, File, true);
+        Retry(() =>
+        {
+            System.IO.File.Move(tmp, File, true);
+            return true;
+        });
     }
 
     public Dictionary<string, (string ETag, string Json, string Feed)> LoadCache()

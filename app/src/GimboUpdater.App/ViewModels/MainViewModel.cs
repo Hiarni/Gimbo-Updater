@@ -932,7 +932,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void Save()
     {
         if (_demo) return;
-        try { _store.Save(Settings); } catch (IOException) { }
+        try { _store.Save(Settings); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     public void Shutdown()

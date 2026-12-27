@@ -180,6 +180,7 @@ public class ReleaseTests
         public bool FeedDown;
         public int Api;
         public string Json = "";
+        public string Tag = "\"a1\"";
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -193,8 +194,8 @@ public class ReleaseTests
                 return Task.FromResult(r);
             }
             Api++;
-            r = new HttpResponseMessage(sent == "\"a1\"" ? System.Net.HttpStatusCode.NotModified : System.Net.HttpStatusCode.OK) { Content = new StringContent(Json) };
-            r.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue("\"a1\"");
+            r = new HttpResponseMessage(sent == Tag ? System.Net.HttpStatusCode.NotModified : System.Net.HttpStatusCode.OK) { Content = new StringContent(Json) };
+            r.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(Tag);
             return Task.FromResult(r);
         }
     }
@@ -214,18 +215,38 @@ public class ReleaseTests
         gh.Feed = "W/\"f2\""; // ein Release hat sich geändert
         Assert.Equal("3.3.0", (await client.LatestAsync(wall))!.VersionText);
         Assert.Equal(2, gh.Api);
-        await client.LatestAsync(wall);
-        Assert.Equal(2, gh.Api);
+        await client.LatestAsync(wall); // die API kannte noch kein neues Release: einmal nachfragen
+        Assert.Equal(3, gh.Api);
+        await client.LatestAsync(wall); // bestätigt, ab jetzt wieder ohne API
+        Assert.Equal(3, gh.Api);
         gh.FeedDown = true; // Atom-Liste nicht erreichbar: die API entscheidet wie früher
         await client.LatestAsync(wall);
-        Assert.Equal(3, gh.Api);
+        Assert.Equal(4, gh.Api);
 
         // nach einem Neustart aus der gespeicherten Liste: wieder ohne API
         gh.FeedDown = false;
         var again = new ReleaseClient(http, new(client.Cache, StringComparer.OrdinalIgnoreCase));
         await again.LatestAsync(wall);
         await again.LatestAsync(wall);
-        Assert.Equal(4, gh.Api); // einmal, weil die Atom-Liste eben ausgefallen war, danach nicht mehr
+        Assert.Equal(5, gh.Api); // einmal, weil die Atom-Liste eben ausgefallen war, danach nicht mehr
+    }
+
+    [Theory]
+    [InlineData(false)] // API antwortet 304
+    [InlineData(true)]  // API antwortet neu, aber mit dem alten Release
+    public async Task ReleaseBehindTheFeedIsFoundNextTime(bool newTag)
+    {
+        var gh = new FakeGitHub { Json = Json("v3.3.0", "Gimbo-Wall-Setup-v3.3.0.exe", "") };
+        using var http = new HttpClient(gh);
+        var client = new ReleaseClient(http);
+        var wall = Catalog.Find("Gimbo-Wall")!;
+        await client.LatestAsync(wall);
+        gh.Feed = "W/\"f2\""; // 3.4.0 steht schon in der Atom-Liste, die API liefert noch 3.3.0
+        if (newTag) gh.Tag = "\"a1b\"";
+        Assert.Equal("3.3.0", (await client.LatestAsync(wall))!.VersionText);
+        gh.Json = Json("v3.4.0", "Gimbo-Wall-Setup-v3.4.0.exe", "");
+        gh.Tag = "\"a2\"";
+        Assert.Equal("3.4.0", (await client.LatestAsync(wall))!.VersionText);
     }
 
     [Fact]
@@ -377,6 +398,50 @@ public class SettingsTests
             Assert.Equal(12, t.CheckHours);
             Assert.Equal("3.3.0", t.For("Gimbo-Wall").SkipVersion);
             Assert.Single(t.History);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public async Task BrieflyLockedFileIsReadAndSavedLater()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gu-test-" + Guid.NewGuid().ToString("N")[..6]);
+        try
+        {
+            var store = new SettingsStore(dir);
+            store.Save(new AppSettings { Mode = UpdateMode.Off });
+            // wie ein Virenscanner oder eine Sicherung: kurz ganz gesperrt
+            var fs = new FileStream(store.File, FileMode.Open, FileAccess.Read, FileShare.None);
+            var free = Task.Run(async () => { await Task.Delay(200); fs.Dispose(); });
+            Assert.Equal(UpdateMode.Off, store.Load().Mode);
+            await free;
+            fs = new FileStream(store.File, FileMode.Open, FileAccess.Read, FileShare.Read);
+            free = Task.Run(async () => { await Task.Delay(200); fs.Dispose(); });
+            store.Save(new AppSettings { Mode = UpdateMode.Auto });
+            await free;
+            Assert.Equal(UpdateMode.Auto, store.Load().Mode);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void LockedFileIsNeverReplacedByDefaults()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gu-test-" + Guid.NewGuid().ToString("N")[..6]);
+        try
+        {
+            new SettingsStore(dir).Save(new AppSettings { Mode = UpdateMode.Off });
+            var store = new SettingsStore(dir);
+            AppSettings s;
+            using (new FileStream(store.File, FileMode.Open, FileAccess.Read, FileShare.None)) s = store.Load();
+            store.Save(s);
+            Assert.Equal(UpdateMode.Off, new SettingsStore(dir).Load().Mode);
         }
         finally
         {
@@ -607,6 +672,77 @@ public class InstallerTests
         finally
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>Liefert einige Bytes und dann nie wieder etwas (Gegenstelle nach dem Ruhezustand weg).</summary>
+    private sealed class Stalled : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StreamContent(new Hanging()) });
+
+        private sealed class Hanging : MemoryStream
+        {
+            private bool _sent;
+
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+            {
+                if (_sent) await Task.Delay(Timeout.Infinite, ct);
+                _sent = true;
+                buffer.Span[..10].Clear();
+                return 10;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StalledDownloadIsAnErrorButCancelStaysACancel(bool cancel)
+    {
+        var file = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        using var http = new HttpClient(new Stalled());
+        using var cts = new CancellationTokenSource();
+        try
+        {
+            var load = FileSaver.FetchAsync(http, new Uri("https://github.com/x"), file, 100, null, cts.Token, TimeSpan.FromMilliseconds(cancel ? 20000 : 200));
+            if (cancel)
+            {
+                cts.CancelAfter(100);
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => load);
+            }
+            else await Assert.ThrowsAsync<TimeoutException>(() => load);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task SetupStartsFromItsRealFolderNotThroughAJunction()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gimbo-updater-test-" + Guid.NewGuid().ToString("N"));
+        var real = Directory.CreateDirectory(Path.Combine(root, "echt")).FullName;
+        var link = Path.Combine(root, "downloads");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), Path.Combine(real, "setup.exe"));
+        using (var mk = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{real}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!)
+            await mk.WaitForExitAsync();
+        try
+        {
+            var setup = Path.Combine(link, "setup.exe");
+            var psi = new System.Diagnostics.ProcessStartInfo(setup, "/?") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            using var p = await Installer.StartVerifiedAsync(SignedFor(File.ReadAllBytes(setup)), setup, psi);
+            await p.StandardOutput.ReadToEndAsync();
+            await p.WaitForExitAsync();
+            Assert.EndsWith(@"\echt\setup.exe", psi.FileName);
+            Assert.DoesNotContain(@"\\?\", psi.FileName);
+        }
+        finally
+        {
+            Directory.Delete(link, false);
+            for (var i = 0; i < 20 && Directory.Exists(root); i++)
+                try { Directory.Delete(root, true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
         }
     }
 

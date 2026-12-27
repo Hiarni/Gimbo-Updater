@@ -58,7 +58,7 @@ public sealed partial class SaveJob(HttpClient http, string owner, string repo, 
         {
             Note = null;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException)
         {
             Failed = true;
             Note = ex is HttpRequestException ? L.T("Laden fehlgeschlagen: keine Verbindung zu GitHub", "Download failed: no connection to GitHub") : ex.Message;

@@ -1,6 +1,10 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using GimboUpdater.Core.Util;
+using Microsoft.Win32.SafeHandles;
 
 namespace GimboUpdater.Core.Apps;
 
@@ -93,9 +97,23 @@ public static class Installer
     /// <summary>Startet das Setup erst nach der Prüfung und hält die Datei bis zum Start gegen Ändern gesperrt.</summary>
     public static async Task<Process> StartVerifiedAsync(Release release, string setup, ProcessStartInfo psi, CancellationToken ct = default)
     {
-        await using (await LockVerifiedAsync(release, setup, ct).ConfigureAwait(false))
-            return Process.Start(psi) ?? throw new InvalidOperationException("Setup did not start");
+        await using var file = await LockVerifiedAsync(release, setup, ct).ConfigureAwait(false);
+        // den echten Ort der geprüften Datei starten: über eine Verknüpfung im Pfad (Junction) ließe sich trotz Sperre eine andere unterschieben
+        psi.FileName = FinalPath(file.SafeFileHandle);
+        psi.WorkingDirectory = Path.GetDirectoryName(psi.FileName)!;
+        return Process.Start(psi) ?? throw new InvalidOperationException("Setup did not start");
     }
+
+    private static string FinalPath(SafeFileHandle file)
+    {
+        var sb = new StringBuilder(32768);
+        if (GetFinalPathNameByHandleW(file, sb, sb.Capacity, 0) is 0) throw new Win32Exception();
+        var path = sb.ToString();
+        return path.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + path[8..] : path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..] : path;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder path, int size, int flags);
 
     /// <summary>
     /// Prüft die Prüfsumme am geöffneten Griff und gibt ihn offen zurück. Solange er offen ist, kann niemand die Datei ändern,
