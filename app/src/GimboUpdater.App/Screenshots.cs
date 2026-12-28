@@ -10,7 +10,7 @@ using GimboUpdater.Core.Util;
 
 namespace GimboUpdater.App;
 
-/// <summary>--screenshots &lt;Ordner&gt; [--lang en]: Beispieldaten, Fenster, Karte, Menüs und Meldungen als PNG, dann Ende.</summary>
+/// <summary>--screenshots &lt;Ordner&gt; [--lang en] [--theme light|warm]: Beispieldaten, Fenster, Karte, Menüs und Meldungen als PNG, dann Ende.</summary>
 internal static class Screenshots
 {
     public static async Task RunAsync(string folder)
@@ -25,6 +25,12 @@ internal static class Screenshots
         w.Height = 960;
         w.Show();
         await Window("home", "overview");
+        var theme = vm.Theme;
+        vm.Theme = ThemeChoice.Light;
+        await Shot(w, "overview-light");
+        vm.Theme = ThemeChoice.Warm;
+        await Shot(w, "overview-warm");
+        vm.Theme = theme;
         await Window("apps", "apps");
         vm.NavLabels = false; // schmale Seitenleiste zeigen
         vm.ShowNotice(L.T("In Downloads gespeichert: Gimbo-Backup-v2.9.0.zip", "Saved to Downloads: Gimbo-Backup-v2.9.0.zip"));

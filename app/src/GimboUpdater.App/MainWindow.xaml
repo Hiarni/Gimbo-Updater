@@ -7,7 +7,7 @@
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="Gimbo Updater" Icon="/Assets/GimboUpdater.ico"
         Width="1280" Height="860" MinWidth="860" MinHeight="560"
-        Background="{StaticResource Bg0}" Foreground="{StaticResource Text1}" FontFamily="{StaticResource UiFont}"
+        Background="{DynamicResource Bg0}" Foreground="{DynamicResource Text1}" FontFamily="{StaticResource UiFont}"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal" WindowStartupLocation="CenterScreen">
     <Window.TaskbarItemInfo>
         <TaskbarItemInfo ProgressState="{Binding TaskbarState}" ProgressValue="{Binding WorkFraction}" />
@@ -16,34 +16,19 @@
         <WindowChrome CaptionHeight="52" CornerRadius="0" GlassFrameThickness="0,0,0,1" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Grid x:Name="Root" Background="{StaticResource Bg0}">
+    <Grid x:Name="Root" Background="{DynamicResource Bg0}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Grund: Punktraster, violetter Schein oben rechts, türkiser unten links -->
-        <Rectangle Grid.Column="1" Fill="{StaticResource DotGrid}" />
-        <Ellipse Grid.Column="1" Width="1100" Height="760" Margin="0,-420,-320,0" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" Opacity="0.22">
-            <Ellipse.Fill>
-                <RadialGradientBrush>
-                    <GradientStop Offset="0" Color="#7C4DDB" />
-                    <GradientStop Offset="0.55" Color="#204F8BEF" />
-                    <GradientStop Offset="1" Color="#004F8BEF" />
-                </RadialGradientBrush>
-            </Ellipse.Fill>
-        </Ellipse>
-        <Ellipse Grid.Column="1" Width="900" Height="600" Margin="-200,0,0,-380" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" Opacity="0.12">
-            <Ellipse.Fill>
-                <RadialGradientBrush>
-                    <GradientStop Offset="0" Color="#19B3C4" />
-                    <GradientStop Offset="1" Color="#0019B3C4" />
-                </RadialGradientBrush>
-            </Ellipse.Fill>
-        </Ellipse>
+        <!-- Grund: Punktraster, Schein oben rechts und unten links -->
+        <Rectangle Grid.Column="1" Fill="{DynamicResource DotGrid}" />
+        <Ellipse Grid.Column="1" Width="1100" Height="760" Margin="0,-420,-320,0" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" Fill="{DynamicResource Glow1}" />
+        <Ellipse Grid.Column="1" Width="900" Height="600" Margin="-200,0,0,-380" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" Fill="{DynamicResource Glow2}" />
 
         <!-- Seitenleiste: breit mit Beschriftung oder schmal nur mit Symbolen -->
-        <Border Background="{StaticResource Bg1}" BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,1,0">
+        <Border Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Stroke}" BorderThickness="0,0,1,0">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Width" Value="92" />
@@ -72,7 +57,7 @@
                                 </Style.Triggers>
                             </Style>
                         </Button.Resources>
-                        <ui:SymbolIcon FontSize="17" Foreground="{StaticResource Text3}" Style="{StaticResource ToggleIcon}" />
+                        <ui:SymbolIcon FontSize="17" Foreground="{DynamicResource Text3}" Style="{StaticResource ToggleIcon}" />
                     </Button>
                     <RadioButton x:Name="NavSettings" Content="{local:T 'Einstellungen', 'Settings'}" Style="{StaticResource Nav}" Tag="{x:Static ui:SymbolRegular.Settings24}" Checked="OnNav" />
                     <Button Content="{local:T 'Beenden', 'Exit'}" Style="{StaticResource Nav}" Tag="{x:Static ui:SymbolRegular.Power24}" Click="OnExit"
@@ -82,9 +67,9 @@
                     <Grid>
                         <RadioButton x:Name="NavHome" Content="{local:T 'Übersicht', 'Overview'}" Style="{StaticResource Nav}" Tag="{x:Static ui:SymbolRegular.Home24}" Checked="OnNav" />
                         <Border MinWidth="17" Height="17" Margin="26,6,0,0" Padding="4,0" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False"
-                                Background="{StaticResource GoFill}" CornerRadius="8.5" Visibility="{Binding UpdateCount, Converter={StaticResource Vis}}">
+                                Background="{DynamicResource GoFill}" CornerRadius="8.5" Visibility="{Binding UpdateCount, Converter={StaticResource Vis}}">
                             <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource NumFont}" FontSize="10.5" FontWeight="SemiBold"
-                                       Foreground="{StaticResource GoText}" Text="{Binding UpdateCount}" />
+                                       Foreground="{DynamicResource GoText}" Text="{Binding UpdateCount}" />
                         </Border>
                     </Grid>
                     <RadioButton x:Name="NavApps" Content="Apps" Style="{StaticResource Nav}" Tag="{x:Static ui:SymbolRegular.AppsList24}" Checked="OnNav" />
@@ -107,7 +92,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Margin="32,0,0,0" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding IsWorking, Converter={StaticResource NotVis}}">
-                    <TextBlock VerticalAlignment="Center" FontFamily="{StaticResource NumFont}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text2}" Text="GIMBO UPDATER" />
+                    <TextBlock VerticalAlignment="Center" FontFamily="{StaticResource NumFont}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Text2}" Text="GIMBO UPDATER" />
                     <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Style="{StaticResource Caps}" Text="{Binding VersionText, Mode=OneTime}" />
                 </StackPanel>
 
@@ -117,7 +102,7 @@
                         <ColumnDefinition Width="*" MaxWidth="420" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Ellipse Width="9" Height="9" Margin="0,0,12,0" Fill="{StaticResource TealBrush}">
+                    <Ellipse Width="9" Height="9" Margin="0,0,12,0" Fill="{DynamicResource TealBrush}">
                         <Ellipse.Style>
                             <Style TargetType="Ellipse">
                                 <Style.Triggers>
@@ -139,8 +124,8 @@
                         </Ellipse.Style>
                     </Ellipse>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource Body}" FontSize="12.5"><Run FontWeight="SemiBold" Text="{Binding WorkTitle, Mode=OneWay}" /><Run Foreground="{StaticResource Text2}" Text="{Binding WorkStatus, Mode=OneWay, StringFormat='  ·  {0}'}" /></TextBlock>
-                        <c:Meter Height="3" Margin="0,6,0,0" Value="{Binding WorkFraction}" Fill="{StaticResource AccentGrad}" />
+                        <TextBlock Style="{StaticResource Body}" FontSize="12.5"><Run FontWeight="SemiBold" Text="{Binding WorkTitle, Mode=OneWay}" /><Run Foreground="{DynamicResource Text2}" Text="{Binding WorkStatus, Mode=OneWay, StringFormat='  ·  {0}'}" /></TextBlock>
+                        <c:Meter Height="3" Margin="0,6,0,0" Value="{Binding WorkFraction}" Fill="{DynamicResource AccentGrad}" />
                     </StackPanel>
                     <Button Grid.Column="2" Height="30" Margin="16,0,0,0" Command="{Binding CancelWorkCommand}" Style="{StaticResource StopButton}" WindowChrome.IsHitTestVisibleInChrome="True"
                             Content="{local:T 'Abbrechen', 'Cancel'}" Visibility="{Binding CanCancelWork, Converter={StaticResource Vis}}" />
@@ -156,27 +141,27 @@
                             <Setter Property="FontFamily" Value="{StaticResource NumFont}" />
                             <Setter Property="FontSize" Value="13" />
                             <Setter Property="FontWeight" Value="SemiBold" />
-                            <Setter Property="Foreground" Value="{StaticResource Text1}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text1}" />
                             <Setter Property="VerticalAlignment" Value="Center" />
                         </Style>
                     </StackPanel.Resources>
                     <Border Style="{StaticResource Chip}" Margin="0,0,8,0" Padding="10,4">
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="6" Height="6" Margin="0,0,7,0" Fill="{StaticResource BlueBrush}" />
+                            <Ellipse Width="6" Height="6" Margin="0,0,7,0" Fill="{DynamicResource BlueBrush}" />
                             <TextBlock Style="{StaticResource ChipLabel}" Text="UPDATES" />
                             <TextBlock Style="{StaticResource ChipValue}" Text="{Binding UpdateCount}" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Chip}" Margin="0,0,8,0" Padding="10,4">
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="6" Height="6" Margin="0,0,7,0" Fill="{StaticResource OkBrush}" />
+                            <Ellipse Width="6" Height="6" Margin="0,0,7,0" Fill="{DynamicResource OkBrush}" />
                             <TextBlock Style="{StaticResource ChipLabel}" Text="{local:T 'AKTUELL', 'CURRENT'}" />
                             <TextBlock Style="{StaticResource ChipValue}" Text="{Binding CurrentCount}" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Chip}" Margin="0" Padding="10,4">
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="6" Height="6" Margin="0,0,7,0" Fill="{StaticResource TealBrush}" />
+                            <Ellipse Width="6" Height="6" Margin="0,0,7,0" Fill="{DynamicResource TealBrush}" />
                             <TextBlock Style="{StaticResource ChipLabel}" Text="{local:T 'GEPRÜFT', 'CHECKED'}" />
                             <TextBlock Style="{StaticResource ChipValue}" Text="{Binding CheckedText}" />
                         </StackPanel>
@@ -197,11 +182,8 @@
 
             <!-- Hinweis unten: gespeichert, fehlgeschlagen -->
             <Border Grid.Row="1" Margin="24,0,24,24" Padding="18,8" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                    Background="{StaticResource Bg3}" BorderBrush="{StaticResource Stroke2}" BorderThickness="1" CornerRadius="20"
-                    Visibility="{Binding Notice, Converter={StaticResource Vis}}">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="24" ShadowDepth="0" Opacity="0.5" Color="Black" />
-                </Border.Effect>
+                    Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Stroke2}" BorderThickness="1" CornerRadius="20"
+                    Effect="{DynamicResource NoticeShadow}" Visibility="{Binding Notice, Converter={StaticResource Vis}}">
                 <DockPanel>
                     <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,0,10,0" Fill="{Binding NoticeKind, Converter={StaticResource Kind}}" />
                     <Button DockPanel.Dock="Right" Width="26" Height="26" Margin="10,0,-8,0" Padding="0" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent"

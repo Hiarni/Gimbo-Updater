@@ -56,7 +56,7 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 | **Notification area** | Click shows a card with updates and history, right-click a menu, double-click the window |
 | **Notification** | Briefly bottom right for new versions, once per version, with a button to install; also when an update is done or has failed |
 | **Sidebar** | Wide with labels or narrow with icons only, switched in the sidebar or in the settings |
-| **Look** | Dark, in the same style as the newer Gimbo apps; window size and position are remembered |
+| **Look** | Light, warm or dark theme, or automatically light and dark like Windows; in the same style as the newer Gimbo apps. Window size and position are remembered |
 
 <p align="center">
 <img src="docs/screenshots/en/flyout.png" width="300" alt="Card at the notification area">
@@ -67,6 +67,12 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 </p>
 
 ![All apps and the column “More from Hiarni”](docs/screenshots/en/apps.png)
+
+<p align="center">
+<img src="docs/screenshots/en/overview-light.png" width="420" alt="Overview in the light theme">
+&nbsp;
+<img src="docs/screenshots/en/overview-warm.png" width="420" alt="Overview in the warm theme">
+</p>
 
 <p align="center"><img src="docs/screenshots/en/compact.png" width="620" alt="Narrow sidebar with icons only"></p>
 

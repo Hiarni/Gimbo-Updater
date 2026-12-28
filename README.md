@@ -56,7 +56,7 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 | **Infobereich** | Klick zeigt eine Karte mit Updates und dem Verlauf, Rechtsklick ein Menü, Doppelklick das Fenster |
 | **Meldung** | Kurz unten rechts bei neuen Versionen, je Version einmal, mit Knopf zum Installieren; auch wenn ein Update fertig oder fehlgeschlagen ist |
 | **Seitenleiste** | Breit mit Beschriftung oder schmal nur mit Symbolen, umschaltbar in der Leiste und in den Einstellungen |
-| **Aussehen** | Dunkel, im selben Stil wie die neueren Gimbo-Apps; Fenstergröße und Lage werden gemerkt |
+| **Aussehen** | Design Hell, Warm oder Dunkel, oder automatisch hell und dunkel wie Windows; im selben Stil wie die neueren Gimbo-Apps. Fenstergröße und Lage werden gemerkt |
 
 <p align="center">
 <img src="docs/screenshots/flyout.png" width="300" alt="Karte am Infobereich">
@@ -67,6 +67,12 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 </p>
 
 ![Alle Apps und die Spalte „Mehr von Hiarni“](docs/screenshots/apps.png)
+
+<p align="center">
+<img src="docs/screenshots/overview-light.png" width="420" alt="Übersicht im hellen Design">
+&nbsp;
+<img src="docs/screenshots/overview-warm.png" width="420" alt="Übersicht im warmen Design">
+</p>
 
 <p align="center"><img src="docs/screenshots/compact.png" width="620" alt="Schmale Seitenleiste nur mit Symbolen"></p>
 

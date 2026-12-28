@@ -42,7 +42,33 @@ public sealed class ScoreRing : FrameworkElement
         set => SetValue(ThicknessProperty, value);
     }
 
-    /// <summary>Farbe des Rings (leer = Gimbo-Verlauf).</summary>
+    public static readonly DependencyProperty TrackProperty = DependencyProperty.Register(nameof(Track), typeof(Brush), typeof(ScoreRing),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty TickProperty = DependencyProperty.Register(nameof(Tick), typeof(Brush), typeof(ScoreRing),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public ScoreRing()
+    {
+        // als Verweis: zeichnet beim Wechsel des Designs von selbst neu
+        SetResourceReference(BrushProperty, "RingGrad");
+        SetResourceReference(TrackProperty, "RingTrack");
+        SetResourceReference(TickProperty, "RingTick");
+    }
+
+    public Brush? Track
+    {
+        get => (Brush?)GetValue(TrackProperty);
+        set => SetValue(TrackProperty, value);
+    }
+
+    public Brush? Tick
+    {
+        get => (Brush?)GetValue(TickProperty);
+        set => SetValue(TickProperty, value);
+    }
+
+    /// <summary>Farbe des Rings.</summary>
     public Brush? Brush
     {
         get => (Brush?)GetValue(BrushProperty);
@@ -54,13 +80,13 @@ public sealed class ScoreRing : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         double size = Math.Min(ActualWidth, ActualHeight);
-        if (size <= 0) return;
+        if (size <= 0 || Brush is not { } brush || Track is not { } trackBrush || Tick is not { } tickBrush) return;
         double t = Thickness;
         double r = (size - t) / 2 - 6;
         var c = new Point(ActualWidth / 2, ActualHeight / 2);
-        var track = Paint.Pen(new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)), t);
+        var track = Paint.Pen(trackBrush, t);
         dc.DrawGeometry(null, track, Arc(c, r, Start, Sweep));
-        var tick = Paint.Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 1.2);
+        var tick = Paint.Pen(tickBrush, 1.2);
         for (int i = 0; i <= 10 && r - t / 2 - 14 > 2; i++) // kleine Ringe: kein Platz, sonst kreuzen sich die Striche in der Mitte
         {
             double a = (Start + Sweep * i / 10) * Math.PI / 180;
@@ -70,9 +96,6 @@ public sealed class ScoreRing : FrameworkElement
         }
         double f = Math.Clamp(Fraction, 0, 1);
         if (f <= 0.001) return;
-        Brush brush = Brush ?? new LinearGradientBrush(
-            [new GradientStop(Color.FromRgb(0x8E, 0x99, 0xB0), 0), new GradientStop(Color.FromRgb(0xD5, 0xDA, 0xE4), 1)],
-            new Point(0, 1), new Point(1, 0));
         var arc = Arc(c, r, Start, Sweep * f);
         var glowBrush = brush.CloneCurrentValue();
         glowBrush.Opacity = 0.1;
@@ -109,6 +132,17 @@ public sealed class Meter : FrameworkElement
     public static readonly DependencyProperty FillProperty = DependencyProperty.Register(nameof(Fill), typeof(Brush), typeof(Meter),
         new FrameworkPropertyMetadata(Brushes.SteelBlue, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty TrackProperty = DependencyProperty.Register(nameof(Track), typeof(Brush), typeof(Meter),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public Meter() => SetResourceReference(TrackProperty, "MeterTrack");
+
+    public Brush? Track
+    {
+        get => (Brush?)GetValue(TrackProperty);
+        set => SetValue(TrackProperty, value);
+    }
+
     /// <summary>0 … 1 (Anteil an der Breite).</summary>
     public double Value
     {
@@ -127,7 +161,7 @@ public sealed class Meter : FrameworkElement
         double w = ActualWidth, h = ActualHeight;
         if (w <= 0 || h <= 0) return;
         double r = h / 2;
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF)), null, new Rect(0, 0, w, h), r, r);
+        dc.DrawRoundedRectangle(Track, null, new Rect(0, 0, w, h), r, r);
         double v = Math.Clamp(Value, 0, 1);
         if (v > 0)
         {

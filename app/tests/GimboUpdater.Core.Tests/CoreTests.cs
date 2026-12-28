@@ -406,6 +406,29 @@ public class SettingsTests
     }
 
     [Fact]
+    public void ThemeIsKeptAndOlderFilesFollowWindows()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gu-test-" + Guid.NewGuid().ToString("N")[..6]);
+        try
+        {
+            var store = new SettingsStore(dir);
+            store.Save(new AppSettings { Theme = ThemeChoice.Warm });
+            Assert.Equal(ThemeChoice.Warm, store.Load().Theme);
+
+            // Datei von 1.3.1 und älter: kein Eintrag, alles andere bleibt
+            File.WriteAllText(store.File, """{ "Mode": "Auto", "NavLabels": false }""");
+            var old = store.Load();
+            Assert.Equal(ThemeChoice.System, old.Theme);
+            Assert.Equal(UpdateMode.Auto, old.Mode);
+            Assert.False(old.NavLabels);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void BrieflyLockedFileIsReadAndSavedLater()
     {
         var dir = Path.Combine(Path.GetTempPath(), "gu-test-" + Guid.NewGuid().ToString("N")[..6]);

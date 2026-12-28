@@ -4,19 +4,16 @@
         xmlns:local="clr-namespace:GimboUpdater.App"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="Gimbo Updater" Width="396" ShowActivated="False">
-    <Border Margin="14" Background="{StaticResource Bg1}" CornerRadius="12">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.6" Color="Black" />
-        </Border.Effect>
+    <Border Margin="14" Background="{DynamicResource Bg1}" CornerRadius="12" Effect="{DynamicResource PaneShadow}">
         <!-- Schein in der Farbe der Meldung, oben links -->
-        <Border x:Name="Tint" Padding="16,14,12,16" BorderBrush="{StaticResource Stroke2}" BorderThickness="1" CornerRadius="12">
+        <Border x:Name="Tint" Padding="16,14,12,16" BorderBrush="{DynamicResource Stroke2}" BorderThickness="1" CornerRadius="12">
             <DockPanel>
                 <Border x:Name="Tile" DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Top" CornerRadius="10">
                     <ui:SymbolIcon x:Name="KindIcon" FontSize="19" />
                 </Border>
                 <Button DockPanel.Dock="Right" Width="26" Height="26" Margin="8,-3,0,0" Padding="0" VerticalAlignment="Top" Style="{StaticResource Ghost}" Background="Transparent" BorderBrush="Transparent"
                         Click="OnClose" AutomationProperties.Name="{local:T 'Schließen', 'Close'}">
-                    <ui:SymbolIcon FontSize="12" Foreground="{StaticResource Text2}" Symbol="Dismiss24" />
+                    <ui:SymbolIcon FontSize="12" Foreground="{DynamicResource Text2}" Symbol="Dismiss24" />
                 </Button>
                 <StackPanel>
                     <TextBlock x:Name="Head" Style="{StaticResource Body}" FontWeight="SemiBold" TextWrapping="Wrap" />

@@ -858,6 +858,19 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    public ThemeChoice Theme
+    {
+        get => Settings.Theme;
+        set
+        {
+            if (Settings.Theme == value) return;
+            Settings.Theme = value;
+            Save();
+            Controls.Design.Apply(Controls.Design.For(value));
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>Seitenleiste mit Beschriftung; aus = schmal, nur Symbole.</summary>
     public bool NavLabels
     {

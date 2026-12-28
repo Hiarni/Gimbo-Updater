@@ -24,6 +24,17 @@ public enum AppPolicy
     Ignore,
 }
 
+public enum ThemeChoice
+{
+    /// <summary>Hell oder dunkel wie Windows.</summary>
+    System,
+    Light,
+    Dark,
+
+    /// <summary>Heller Grund in Leinen und Braun.</summary>
+    Warm,
+}
+
 public sealed class AppOverride
 {
     public AppPolicy Policy { get; set; }
@@ -58,6 +69,8 @@ public sealed class AppSettings
     public int CheckHours { get; set; } = 6;
     public bool Notify { get; set; } = true;
     public bool ShowAvailable { get; set; } = true;
+    public ThemeChoice Theme { get; set; } = ThemeChoice.System;
+
     /// <summary>Seitenleiste mit Beschriftung (breit) oder nur Symbole (schmal).</summary>
     public bool NavLabels { get; set; } = true;
 

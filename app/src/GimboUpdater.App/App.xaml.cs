@@ -1,14 +1,14 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows;
-using System.Windows.Media;
+using GimboUpdater.App.Controls;
 using GimboUpdater.App.Services;
 using GimboUpdater.App.ViewModels;
 using GimboUpdater.Core.Admin;
 using GimboUpdater.Core.Apps;
 using GimboUpdater.Core.Settings;
 using GimboUpdater.Core.Util;
-using Wpf.Ui.Appearance;
+using Microsoft.Win32;
 
 namespace GimboUpdater.App;
 
@@ -95,13 +95,14 @@ public partial class App : Application
             settings = new AppSettings
             {
                 Language = Arg("--lang") == "en" ? UiLanguage.English : UiLanguage.German,
+                Theme = Enum.TryParse<ThemeChoice>(Arg("--theme"), true, out var theme) ? theme : ThemeChoice.Dark,
             };
         }
         L.Set(settings.Language);
         Thread.CurrentThread.CurrentCulture = L.Culture;
         Thread.CurrentThread.CurrentUICulture = L.Culture;
-        // Schalter und Auswahl folgen sonst der Windows-Akzentfarbe
-        ApplicationAccentColorManager.Apply(Color.FromRgb(0x8E, 0x99, 0xB0), ApplicationTheme.Dark);
+        Design.Apply(Design.For(settings.Theme));
+        SystemEvents.UserPreferenceChanged += OnWindowsChanged;
 
         Vm = new MainViewModel(store, settings, demo: Shots is not null);
         MainWindow = new MainWindow();
@@ -207,8 +208,19 @@ public partial class App : Application
         Quit();
     }
 
+    /// <summary>Windows hat zwischen Hell und Dunkel gewechselt; die Meldung kommt auf einem fremden Thread.</summary>
+    private void OnWindowsChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!Exiting && Vm.Settings.Theme == ThemeChoice.System && Design.For(ThemeChoice.System) is var look && look != Design.Current) Design.Apply(look);
+        });
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemEvents.UserPreferenceChanged -= OnWindowsChanged; // statisch: hielte sonst die App fest
         if (Shots is null) Vm?.Shutdown();
         TrayIcon?.Dispose();
         _single?.Dispose();

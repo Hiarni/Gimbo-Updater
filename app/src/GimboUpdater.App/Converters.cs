@@ -51,14 +51,7 @@ public sealed class KindBrush : IValueConverter
         _ => "Text3",
     };
 
-    public static SolidColorBrush Of(string? kind, byte alpha = 255)
-    {
-        var brush = (SolidColorBrush)Application.Current.FindResource(Key(kind));
-        if (alpha == 255) return brush;
-        var soft = new SolidColorBrush(Color.FromArgb(alpha, brush.Color.R, brush.Color.G, brush.Color.B));
-        soft.Freeze();
-        return soft;
-    }
+    public static SolidColorBrush Of(string? kind, byte alpha = 255) => Controls.Design.Brush(Key(kind), alpha);
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => Of(value as string, Alpha);
 

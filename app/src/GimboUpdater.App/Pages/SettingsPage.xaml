@@ -9,7 +9,7 @@
         <StackPanel MaxWidth="{StaticResource PageNarrow}" Margin="40,4,40,40">
             <TextBlock Style="{StaticResource Caps}" Text="GIMBO UPDATER" />
             <TextBlock Margin="0,2,0,16" Style="{StaticResource PageTitle}" Text="{local:T 'Einstellungen', 'Settings'}" />
-            <Border BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,0,1">
+            <Border BorderBrush="{DynamicResource Stroke}" BorderThickness="0,0,0,1">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="TabGeneral" GroupName="tab" Style="{StaticResource PageTab}" Content="{local:T 'Allgemein', 'General'}" IsChecked="True" />
                     <RadioButton x:Name="TabUpdates" GroupName="tab" Style="{StaticResource PageTab}" Content="Updates" />
@@ -33,6 +33,14 @@
 
                 <TextBlock Style="{StaticResource GroupTitle}" Text="{local:T 'Ansicht', 'View'}" />
                 <c:SettingGroup>
+                    <c:SettingCard Icon="DarkTheme24" Header="{local:T 'Design', 'Theme'}" Description="{local:T 'Automatisch folgt Windows zwischen Hell und Dunkel', 'Automatic follows Windows between light and dark'}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" GroupName="theme" Content="{local:T 'Automatisch', 'Automatic'}" IsChecked="{Binding Theme, Converter={StaticResource Eq}, ConverterParameter=System}" />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="theme" Content="{local:T 'Hell', 'Light'}" IsChecked="{Binding Theme, Converter={StaticResource Eq}, ConverterParameter=Light}" />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="theme" Content="Warm" IsChecked="{Binding Theme, Converter={StaticResource Eq}, ConverterParameter=Warm}" />
+                            <RadioButton Style="{StaticResource Segment}" GroupName="theme" Content="{local:T 'Dunkel', 'Dark'}" IsChecked="{Binding Theme, Converter={StaticResource Eq}, ConverterParameter=Dark}" />
+                        </StackPanel>
+                    </c:SettingCard>
                     <c:SettingCard Icon="PanelLeft24" Header="{local:T 'Seitenleiste', 'Sidebar'}" Description="{local:T 'Auch mit dem kleinen Knopf in der Leiste umschaltbar', 'Can also be switched with the small button in the sidebar'}">
                         <StackPanel Orientation="Horizontal">
                             <RadioButton Style="{StaticResource Segment}" GroupName="nav-labels" Content="{local:T 'Mit Beschriftung', 'With labels'}" IsChecked="{Binding NavLabels}" />
@@ -98,9 +106,9 @@
                         </StackPanel>
                     </c:SettingCard>
                 </c:SettingGroup>
-                <Border Margin="0,12,0,0" Style="{StaticResource Inset}" BorderBrush="#66F59E0B" Visibility="{Binding Self.HasNews, Converter={StaticResource Vis}}">
+                <Border Margin="0,12,0,0" Style="{StaticResource Inset}" BorderBrush="{DynamicResource NewsStroke}" Visibility="{Binding Self.HasNews, Converter={StaticResource Vis}}">
                     <StackPanel>
-                        <TextBlock Margin="0,0,0,4" FontSize="13.5" FontWeight="SemiBold" Foreground="#F59E0B" Text="{Binding Self.NewsHead}" />
+                        <TextBlock Margin="0,0,0,4" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource News}" Text="{Binding Self.NewsHead}" />
                         <ItemsControl ItemsSource="{Binding Self.News}" ItemTemplate="{StaticResource CheckPoint}" Focusable="False" />
                     </StackPanel>
                 </Border>
@@ -108,7 +116,7 @@
                 <TextBlock Style="{StaticResource GroupTitle}" Text="Changelog" />
                 <Expander IsExpanded="True" Margin="0,0,0,6" AutomationProperties.Name="{Binding LatestChangeTitle, Mode=OneTime}">
                     <Expander.Header>
-                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Text1}" Text="{Binding LatestChangeTitle, Mode=OneTime}" />
+                        <TextBlock FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Text1}" Text="{Binding LatestChangeTitle, Mode=OneTime}" />
                     </Expander.Header>
                     <ContentControl Content="{Binding LatestChange, Mode=OneTime}" ContentTemplate="{StaticResource ChangelogBody}" Focusable="False" />
                 </Expander>

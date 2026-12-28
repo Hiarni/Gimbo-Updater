@@ -14,14 +14,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid x:Name="Ring" Width="280" Height="270" Margin="0,0,44,0">
-                    <Ellipse Width="230" Height="230" IsHitTestVisible="False">
-                        <Ellipse.Fill>
-                            <RadialGradientBrush>
-                                <GradientStop Offset="0" Color="#604F8BEF" />
-                                <GradientStop Offset="1" Color="#004F8BEF" />
-                            </RadialGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
+                    <Ellipse Width="230" Height="230" IsHitTestVisible="False" Fill="{DynamicResource RingGlow}" />
                     <c:ScoreRing Fraction="{Binding CurrentFraction}" Thickness="15" />
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock HorizontalAlignment="Center" Style="{StaticResource Caps}" FontSize="12.5" Text="{local:T 'AKTUELL', 'UP TO DATE'}" />
@@ -34,7 +27,7 @@
                     <TextBlock x:Name="Head" Margin="0,4,0,8" Style="{StaticResource H1}" FontSize="38" TextWrapping="Wrap" Text="{Binding Headline}" />
                     <TextBlock Style="{StaticResource Muted}" FontSize="14" TextWrapping="Wrap" Text="{Binding PageSub}" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding CheckError, Converter={StaticResource Vis}}">
-                        <ui:SymbolIcon Margin="0,0,8,0" FontSize="16" Foreground="{StaticResource WarnBrush}" Symbol="Warning24" />
+                        <ui:SymbolIcon Margin="0,0,8,0" FontSize="16" Foreground="{DynamicResource WarnBrush}" Symbol="Warning24" />
                         <TextBlock Style="{StaticResource Body}" Text="{Binding CheckError}" />
                     </StackPanel>
                     <WrapPanel Margin="0,22,0,0">
@@ -42,7 +35,7 @@
                                 Visibility="{Binding HasUpdates, Converter={StaticResource Vis}}" IsEnabled="{Binding CanUpdateAll}"
                                 ToolTip="{local:T 'Alle Updates laden, prüfen und installieren; laufende Apps werden dafür geschlossen', 'Download, verify and install every update; running apps are closed for it'}">
                             <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Margin="0,0,10,0" FontSize="20" Foreground="{StaticResource GoText}" Symbol="ArrowDownload24" />
+                                <ui:SymbolIcon Margin="0,0,10,0" FontSize="20" Foreground="{DynamicResource GoText}" Symbol="ArrowDownload24" />
                                 <TextBlock Text="{local:T 'Alle aktualisieren', 'Update all'}" />
                             </StackPanel>
                         </Button>
@@ -50,14 +43,14 @@
                                 ToolTip="{local:T 'Jetzt auf GitHub nach neuen Versionen suchen', 'Look for new versions on GitHub now'}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource GoButton}">
-                                    <Setter Property="Tag" Value="{StaticResource GoText}" />
+                                    <Setter Property="Tag" Value="{DynamicResource GoText}" />
                                     <Style.Triggers>
                                         <!-- gibt es Updates, ist „Alle aktualisieren“ der helle Knopf -->
                                         <DataTrigger Binding="{Binding HasUpdates}" Value="True">
                                             <Setter Property="Template" Value="{StaticResource PillGhost}" />
-                                            <Setter Property="Foreground" Value="{StaticResource Text1}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Text1}" />
                                             <Setter Property="FontWeight" Value="Normal" />
-                                            <Setter Property="Tag" Value="{StaticResource Text1}" />
+                                            <Setter Property="Tag" Value="{DynamicResource Text1}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -96,23 +89,23 @@
                 <Border Style="{StaticResource Card}" Padding="20,18">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="8" Height="8" Margin="0,0,9,0" Fill="{StaticResource OkBrush}" />
-                            <TextBlock Style="{StaticResource Body}" FontFamily="{StaticResource NumFont}" FontWeight="SemiBold" Foreground="{StaticResource Text2}" Text="{local:T 'Installiert', 'Installed'}" />
+                            <Ellipse Width="8" Height="8" Margin="0,0,9,0" Fill="{DynamicResource OkBrush}" />
+                            <TextBlock Style="{StaticResource Body}" FontFamily="{StaticResource NumFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text2}" Text="{local:T 'Installiert', 'Installed'}" />
                         </StackPanel>
                         <TextBlock Margin="0,10,0,2" Style="{StaticResource Num}" FontSize="34" Text="{Binding InstalledCount}" />
                         <TextBlock Style="{StaticResource Muted}" Text="{Binding CurrentText}" />
-                        <c:Meter Height="6" Margin="0,12,0,0" Value="{Binding CurrentFraction}" Fill="{StaticResource OkBrush}" />
+                        <c:Meter Height="6" Margin="0,12,0,0" Value="{Binding CurrentFraction}" Fill="{DynamicResource OkBrush}" />
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource Card}" Padding="20,18">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="8" Height="8" Margin="0,0,9,0" Fill="{StaticResource TealBrush}" />
-                            <TextBlock Style="{StaticResource Body}" FontFamily="{StaticResource NumFont}" FontWeight="SemiBold" Foreground="{StaticResource Text2}" Text="{local:T 'Noch nicht installiert', 'Not installed yet'}" />
+                            <Ellipse Width="8" Height="8" Margin="0,0,9,0" Fill="{DynamicResource TealBrush}" />
+                            <TextBlock Style="{StaticResource Body}" FontFamily="{StaticResource NumFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text2}" Text="{local:T 'Noch nicht installiert', 'Not installed yet'}" />
                         </StackPanel>
                         <TextBlock Margin="0,10,0,2" Style="{StaticResource Num}" FontSize="34" Text="{Binding MissingCount}" />
                         <TextBlock Style="{StaticResource Muted}" Text="{local:T 'weitere Apps für Windows', 'more apps for Windows'}" />
-                        <c:Meter Height="6" Margin="0,12,0,0" Value="{Binding MissingFraction}" Fill="{StaticResource TealBrush}" />
+                        <c:Meter Height="6" Margin="0,12,0,0" Value="{Binding MissingFraction}" Fill="{DynamicResource TealBrush}" />
                     </StackPanel>
                 </Border>
                 <Border x:Name="RecentCard" Grid.Column="4" Style="{StaticResource Card}" Padding="20,16,20,10">

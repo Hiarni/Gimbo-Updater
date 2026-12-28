@@ -6,17 +6,14 @@
         xmlns:c="clr-namespace:GimboUpdater.App.Controls"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="Gimbo Updater" Width="392">
-    <Border Margin="14" Padding="18,16" Background="{StaticResource Bg1}" BorderBrush="{StaticResource Stroke2}" BorderThickness="1" CornerRadius="12">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.6" Color="Black" />
-        </Border.Effect>
+    <Border Margin="14" Padding="18,16" Background="{DynamicResource Bg1}" BorderBrush="{DynamicResource Stroke2}" BorderThickness="1" CornerRadius="12" Effect="{DynamicResource PaneShadow}">
         <StackPanel>
             <DockPanel>
                 <Image DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,10,0" Source="/Assets/icon-256.png" RenderOptions.BitmapScalingMode="HighQuality" />
-                <Border DockPanel.Dock="Right" Padding="9,3" VerticalAlignment="Center" Background="{StaticResource Bg3}" CornerRadius="10">
+                <Border DockPanel.Dock="Right" Padding="9,3" VerticalAlignment="Center" Background="{DynamicResource Bg3}" CornerRadius="10">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{Binding DotKind, Converter={StaticResource Kind}}" />
-                        <TextBlock x:Name="StateText" FontSize="11.5" Foreground="{StaticResource Text2}" />
+                        <TextBlock x:Name="StateText" FontSize="11.5" Foreground="{DynamicResource Text2}" />
                     </StackPanel>
                 </Border>
                 <TextBlock VerticalAlignment="Center" Style="{StaticResource H2}" Text="Gimbo Updater" />
@@ -39,10 +36,10 @@
                                             Style="{StaticResource StopButton}" Visibility="{Binding CanCancel, Converter={StaticResource Vis}}" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Style="{StaticResource Body}" FontSize="13" FontWeight="SemiBold" Text="{Binding Name}" />
-                                        <TextBlock Style="{StaticResource Muted}" FontSize="12"><Run Text="{Binding OldVersion, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" Foreground="{StaticResource Text3}" /><Run Text="{Binding NewVersion, Mode=OneWay}" Foreground="{StaticResource Text1}" FontWeight="SemiBold" /><Run Text="{Binding Detail, Mode=OneWay}" /></TextBlock>
+                                        <TextBlock Style="{StaticResource Muted}" FontSize="12"><Run Text="{Binding OldVersion, Mode=OneWay}" /><Run Text="{Binding Arrow, Mode=OneWay}" Foreground="{DynamicResource Text3}" /><Run Text="{Binding NewVersion, Mode=OneWay}" Foreground="{DynamicResource Text1}" FontWeight="SemiBold" /><Run Text="{Binding Detail, Mode=OneWay}" /></TextBlock>
                                     </StackPanel>
                                 </DockPanel>
-                                <c:Meter Height="5" Margin="41,6,0,0" Value="{Binding Progress}" Fill="{StaticResource AccentGrad}" Visibility="{Binding ShowProgress, Converter={StaticResource Vis}}" />
+                                <c:Meter Height="5" Margin="41,6,0,0" Value="{Binding Progress}" Fill="{DynamicResource AccentGrad}" Visibility="{Binding ShowProgress, Converter={StaticResource Vis}}" />
                             </StackPanel>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
