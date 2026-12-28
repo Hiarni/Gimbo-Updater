@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.4.0
+
+- Two new themes: Light and Warm, a light background in linen and brown tones; Dark looks the same as before
+- Switch under Settings → General → View, instantly and without a restart; the theme also applies to the card, menu and notifications in the notification area
+- The default is “Automatic”: light or dark like Windows. If Windows is set to light, this update therefore turns Gimbo Updater light; to keep it dark, choose “Dark” there
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Interface-8B5CF6?style=flat-square" alt="Interface"></picture> | Buttons have clean round ends at every size; “Update all” looked different from the others in the card and the notification |
+
+</details>
+
 ## 1.3.1
 
 <details>

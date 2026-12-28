@@ -12,6 +12,23 @@
 
 </div>
 
+## 1.4.0
+
+- Zwei neue Designs: Hell und Warm, ein heller Grund in Leinen- und Brauntönen; Dunkel sieht aus wie bisher
+- Umschalten unter Einstellungen → Allgemein → Ansicht, sofort und ohne Neustart; das Design gilt auch für Karte, Menü und Meldungen im Infobereich
+- Vorgabe ist „Automatisch“: hell oder dunkel wie Windows. Ist Windows hell eingestellt, wird Gimbo Updater mit diesem Update also hell; wer es dunkel behalten will, stellt dort „Dunkel“ ein
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-8B5CF6?style=flat-square" alt="Oberfläche"></picture> | Knöpfe haben bei jeder Größe sauber halbrunde Enden; „Alle aktualisieren“ sah in der Karte und in der Meldung anders aus als die übrigen |
+
+</details>
+
 ## 1.3.1
 
 <details>
