@@ -56,6 +56,9 @@
             <system:Double xmlns:system="clr-namespace:System;assembly=mscorlib" x:Key="PageNarrow">1000</system:Double>
             <system:Double xmlns:system="clr-namespace:System;assembly=mscorlib" x:Key="PageMedium">1480</system:Double>
 
+            <local:PillRadius x:Key="Pill" />
+            <local:BoolVis x:Key="Vis" />
+
             <Style x:Key="Display" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource NumFont}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -139,10 +142,10 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
                             <Grid>
-                                <Border x:Name="Bd" Background="{StaticResource GoFill}" CornerRadius="26">
+                                <Border x:Name="Bd" Background="{StaticResource GoFill}" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Pill}}">
                                     <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
-                                <Border x:Name="Shine" CornerRadius="26" Background="White" Opacity="0" />
+                                <Border x:Name="Shine" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Pill}}" Background="White" Opacity="0" />
                             </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
@@ -163,7 +166,7 @@
 
             <!-- schlichter Knopf für große Höhen (Übersicht) -->
             <ControlTemplate x:Key="PillGhost" TargetType="Button">
-                <Border x:Name="Bd" Background="{StaticResource Bg3}" BorderBrush="{StaticResource Stroke2}" BorderThickness="1" CornerRadius="26">
+                <Border x:Name="Bd" Background="{StaticResource Bg3}" BorderBrush="{StaticResource Stroke2}" BorderThickness="1" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Pill}}">
                     <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <ControlTemplate.Triggers>
@@ -193,7 +196,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="17">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Pill}}">
                                 <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <ControlTemplate.Triggers>
@@ -393,7 +396,6 @@
             </Style>
 
 
-            <local:BoolVis x:Key="Vis" />
             <local:BoolVis x:Key="NotVis" Invert="True" />
             <local:NotConverter x:Key="Not" />
             <local:EqualsConverter x:Key="Eq" />

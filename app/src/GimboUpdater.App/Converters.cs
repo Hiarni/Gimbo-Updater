@@ -65,6 +65,14 @@ public sealed class KindBrush : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
+/// <summary>Halbe Höhe als Eckenrundung: halbrunde Enden bei jeder Knopfhöhe; ein größerer fester Wert macht sie oval.</summary>
+public sealed class PillRadius : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => new CornerRadius(value is double h ? h / 2 : 0);
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
 public sealed class NotConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is not true;
