@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using GimboUpdater.App.Controls;
 using GimboUpdater.App.ViewModels;
 using GimboUpdater.Core.Settings;
 using GimboUpdater.Core.Util;
@@ -27,6 +28,42 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => UpdateMaxState();
         UpdateMaxState();
         Closing += OnClosing;
+    }
+
+    /// <summary>
+    /// Zeigen ohne weißes Aufblitzen: Die Fläche eines gerade gezeigten Fensters ist leer und Windows zeigt sie weiß, bis WPF das erste Bild liefert.
+    /// Darum verborgen zeigen, in der Farbe des Designs füllen und erst dann sichtbar machen.
+    /// </summary>
+    public void ShowPainted()
+    {
+        if (Hwnd == IntPtr.Zero) SourceInitialized += (_, _) => Cloak(true); // das erste Mal entsteht das Fenster erst in Show
+        else Cloak(true);
+        try
+        {
+            Show();
+            PaintGround();
+        }
+        finally { Cloak(false); }
+
+        void Cloak(bool on)
+        {
+            var value = on ? 1 : 0;
+            _ = DwmSetWindowAttribute(Hwnd, 13, ref value, sizeof(int)); // DWMWA_CLOAK
+        }
+    }
+
+    private IntPtr Hwnd => new WindowInteropHelper(this).Handle;
+
+    private void PaintGround()
+    {
+        var dc = GetDC(Hwnd);
+        if (dc == IntPtr.Zero) return;
+        using (var g = System.Drawing.Graphics.FromHdc(dc))
+        {
+            var c = Design.Color("Bg0");
+            g.Clear(System.Drawing.Color.FromArgb(c.R, c.G, c.B));
+        }
+        _ = ReleaseDC(Hwnd, dc);
     }
 
     /// <summary>home, apps oder settings.</summary>
@@ -143,6 +180,15 @@ public partial class MainWindow : Window
         var p = CurrentPlace();
         if (!OnScreen(new Rect(p.Left, p.Top, p.Width, p.Height))) ResetPlace();
     }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDC(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);

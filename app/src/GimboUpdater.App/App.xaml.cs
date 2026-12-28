@@ -178,7 +178,7 @@ public partial class App : Application
         if (!w.IsVisible)
         {
             w.EnsureOnScreen();
-            w.Show();
+            w.ShowPainted();
         }
         if (w.WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(w); // war es maximiert, wird es das wieder
         w.Activate();
