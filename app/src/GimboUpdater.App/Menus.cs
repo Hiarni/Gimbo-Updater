@@ -74,13 +74,14 @@ public static class Menus
     {
         var panel = new StackPanel { Margin = new Thickness(0, 2, 0, 2) };
         panel.Children.Add(new TextBlock { Text = vm.Headline });
-        panel.Children.Add(new TextBlock
+        var detail = new TextBlock
         {
             Text = vm.CheckError is { Length: > 0 } error ? error : vm.CurrentText + (vm.Settings.LastCheck is null ? "" : L.T(" · geprüft ", " · checked ") + vm.CheckedText),
             FontSize = 11.5,
             Margin = new Thickness(0, 2, 0, 0),
-            Foreground = (Brush)Application.Current.FindResource("Text3"),
-        });
+        };
+        detail.SetResourceReference(TextBlock.ForegroundProperty, "Text3");
+        panel.Children.Add(detail);
         return new MenuItem
         {
             Header = panel,

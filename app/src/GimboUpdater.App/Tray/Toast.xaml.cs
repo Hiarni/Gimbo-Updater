@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -21,10 +22,9 @@ public partial class Toast : TrayPane
         InitializeComponent();
         Head.Text = title;
         Info.Text = text;
-        var brush = KindBrush.Of(kind);
-        Tint.Background = new LinearGradientBrush(KindBrush.Of(kind, 0x3C).Color, Color.FromArgb(0, brush.Color.R, brush.Color.G, brush.Color.B), new Point(0, 0), new Point(0.62, 0.9));
+        Tint.Background = new LinearGradientBrush([Stop(0x3C, 0), Stop(0, 1)], new Point(0, 0), new Point(0.62, 0.9));
         Tile.Background = KindBrush.Of(kind, 0x38);
-        KindIcon.Foreground = brush;
+        KindIcon.Foreground = KindBrush.Of(kind);
         KindIcon.Symbol = kind switch
         {
             "New" => SymbolRegular.ArrowDownload24,
@@ -51,6 +51,14 @@ public partial class Toast : TrayPane
             Stack();
         };
         _timer.Start();
+
+        // gebunden: folgt einem Wechsel des Designs, solange die Meldung steht
+        GradientStop Stop(byte alpha, double at)
+        {
+            var stop = new GradientStop { Offset = at };
+            BindingOperations.SetBinding(stop, GradientStop.ColorProperty, new Binding(nameof(SolidColorBrush.Color)) { Source = KindBrush.Of(kind, alpha) });
+            return stop;
+        }
     }
 
     /// <param name="kind">New, Ok oder Error.</param>
