@@ -78,10 +78,10 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 
 ## Welche Apps
 
-Gimbo Backup, Gimbo Konverter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Covery, Gimbo Audioman, Gimbo Locker, Gimbo Stats, GUI für IPBan, Materialmanager und Gimbo Updater selbst.
+Gimbo Backup, Gimbo Konverter, Gimbo Defragger, Gimbo Wall, Gimbo Viewer, Gimbo Air, Gimbo Covery, Gimbo Audioman, Gimbo Shot, Gimbo Locker, Gimbo Stats, GUI für IPBan, Materialmanager und Gimbo Updater selbst.
 Erkannt wird über den Eintrag des Setups in Windows. Eine portabel entpackte App ohne Setup sieht Gimbo Updater nicht.
 
-**Zum Herunterladen** (Spalte „Mehr von Hiarni“): Gimbo Kalender, Gimbo Galerie, Gimbo Air, Gimbo Home, Gimbo Auth und WiFi-Disabler für Android, Gimbo Launcher und Ephyro für Fire TV und Android TV, Sonder für Rainmeter, GMod Server Sounds und FACommands.
+**Zum Herunterladen** (Spalte „Mehr von Hiarni“): Gimbo Kalender, Gimbo Galerie, Gimbo Air, Gimbo Home, Gimbo Weather, Gimbo Auth und WiFi-Disabler für Android, Gimbo Launcher und Ephyro für Fire TV und Android TV, Sonder für Rainmeter, GMod Server Sounds und FACommands.
 Diese Dateien werden nur gespeichert, nie geöffnet oder installiert. Was keine Gimbo-Signatur trägt, ist im Tooltip als „nicht signiert“ markiert.
 
 ## Apps unter „Programme“

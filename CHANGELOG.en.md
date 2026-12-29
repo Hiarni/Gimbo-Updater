@@ -12,6 +12,24 @@
 
 </div>
 
+## 1.5.0
+
+- Gimbo Shot is here: capture your screen as an image or video, with editor and text recognition; install it, update it and download the portable ZIP like the other apps
+- Gimbo Weather is listed under “More from Hiarni”: a weather app for Android with radar, storms and widgets, as an APK to download
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | If Gimbo Air has updated itself, Gimbo Updater no longer offers the same update again: the version of the program counts, not the old entry in Windows |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | After an update Gimbo Air starts quietly in the notification area again instead of opening its settings |
+| <picture><img src="https://img.shields.io/badge/Window-8B5CF6?style=flat-square" alt="Window"></picture> | The window no longer flashes white for a moment when it opens, including from the notification area |
+
+</details>
+
 ## 1.4.0
 
 - Two new themes: Light and Warm, a light background in linen and brown tones; Dark looks the same as before
