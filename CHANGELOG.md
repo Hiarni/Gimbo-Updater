@@ -12,11 +12,11 @@
 
 </div>
 
-## 1.5.1
+## 1.5.2
 
 - Gimbo Shot ist dabei: Bildschirm als Bild oder Video aufnehmen, mit Editor und Texterkennung; installieren, aktualisieren und als portable ZIP laden wie bei den anderen Apps
 - Gimbo Weather steht unter „Mehr von Hiarni“: Wetter-App für Android mit Radar, Stürmen und Widgets, als APK zum Herunterladen
-- Neue Symbole in der Liste für Gimbo Kalender, Gimbo Galerie und GMod Server Sounds, passend zu den Apps
+- Neue Symbole in der Liste für Gimbo Kalender, Gimbo Galerie, GMod Server Sounds und FACommands, passend zu den Apps
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
