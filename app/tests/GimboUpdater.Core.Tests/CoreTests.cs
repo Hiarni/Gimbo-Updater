@@ -363,6 +363,15 @@ public class DetectorTests
         Assert.True(i.PerMachine);
     }
 
+    [Theory]
+    [InlineData("1.4.0", "1.5.1", "1.5.1")]          // Gimbo Air hat nur seine EXE getauscht
+    [InlineData("1.4.0", "1.5.1+92b83faaed", "1.5.1")]
+    [InlineData("1.5.1", "1.4.0", "1.5.1")]
+    [InlineData("1.4.0", "", "1.4.0")]
+    [InlineData("1.4.0", null, "1.4.0")]
+    public void NewerExeBeatsTheEntry(string entry, string? exe, string expected) =>
+        Assert.Equal(expected, Detector.FromValues(Converter, entry, @"C:\X", null, false, _ => true, _ => exe)!.VersionText);
+
     [Fact]
     public void NoVersionNoInstall() => Assert.Null(Detector.FromValues(Converter, "", "C:\\X", null, false, _ => true));
 }

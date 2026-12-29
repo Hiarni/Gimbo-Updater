@@ -1,9 +1,10 @@
+using System.Diagnostics;
 using GimboUpdater.Core.Util;
 using Microsoft.Win32;
 
 namespace GimboUpdater.Core.Apps;
 
-/// <summary>Eine installierte Kopie: Version aus dem Uninstall-Eintrag, Ordner und EXE.</summary>
+/// <summary>Eine installierte Kopie: Version aus dem Uninstall-Eintrag (oder der neueren EXE), Ordner und EXE.</summary>
 /// <param name="PerMachine">Eintrag unter HKLM (Programme, Update braucht Adminrechte).</param>
 public sealed record Installed(Version Version, string? Folder, string? Exe, bool PerMachine)
 {
@@ -30,7 +31,7 @@ public static class Detector
                 using var key = root.OpenSubKey(UninstallRoot + app.UninstallKey);
                 if (key is null) continue;
                 string? Get(string name) => key.GetValue(name) as string;
-                if (FromValues(app, Get("DisplayVersion"), Get("InstallLocation"), Get("DisplayIcon"), perMachine, File.Exists) is { } found)
+                if (FromValues(app, Get("DisplayVersion"), Get("InstallLocation"), Get("DisplayIcon"), perMachine, File.Exists, ExeVersion) is { } found)
                     return found;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
@@ -40,8 +41,12 @@ public static class Detector
         return null;
     }
 
-    /// <summary>Aus den Werten des Eintrags; die EXE zuerst im Programmordner unter ihren bekannten Namen, sonst das Symbol des Eintrags.</summary>
-    public static Installed? FromValues(AppInfo app, string? displayVersion, string? installLocation, string? displayIcon, bool perMachine, Func<string, bool> exists)
+    /// <summary>
+    /// Aus den Werten des Eintrags; die EXE zuerst im Programmordner unter ihren bekannten Namen, sonst das Symbol des Eintrags.
+    /// Ist die EXE neuer als der Eintrag, gilt sie: Gimbo Air und Gimbo Shot tauschen beim eigenen Update nur die EXE, der Eintrag bleibt alt.
+    /// </summary>
+    public static Installed? FromValues(AppInfo app, string? displayVersion, string? installLocation, string? displayIcon, bool perMachine, Func<string, bool> exists,
+        Func<string, string?>? exeVersion = null)
     {
         if (Versions.Parse(displayVersion) is not { } version) return null;
         var icon = IconPath(displayIcon);
@@ -50,7 +55,20 @@ public static class Detector
         if (folder is not null)
             exe = app.ExeNames.Select(n => Path.Combine(folder, n)).FirstOrDefault(exists);
         if (exe is null && icon is not null && icon.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && exists(icon)) exe = icon;
+        if (exe is not null && Versions.Parse(exeVersion?.Invoke(exe)) is { } real && real > version) version = real;
         return new Installed(version, folder, exe, perMachine);
+    }
+
+    private static string? ExeVersion(string exe)
+    {
+        try
+        {
+            return FileVersionInfo.GetVersionInfo(exe).ProductVersion;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>„"C:\…\App.exe",0“ → C:\…\App.exe</summary>
