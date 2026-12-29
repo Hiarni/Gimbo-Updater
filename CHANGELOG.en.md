@@ -12,10 +12,11 @@
 
 </div>
 
-## 1.5.0
+## 1.5.1
 
 - Gimbo Shot is here: capture your screen as an image or video, with editor and text recognition; install it, update it and download the portable ZIP like the other apps
 - Gimbo Weather is listed under “More from Hiarni”: a weather app for Android with radar, storms and widgets, as an APK to download
+- New icons in the list for Gimbo Calendar, Gimbo Gallery and GMod Server Sounds, matching the apps
 
 <details>
 <summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Gimbo-Updater@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
