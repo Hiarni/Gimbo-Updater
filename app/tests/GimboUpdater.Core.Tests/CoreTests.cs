@@ -268,6 +268,7 @@ public class CatalogTests
     [InlineData("Gimbo-Air", "Gimbo-Air-Setup-v1.4.0.exe")]
     [InlineData("Gimbo-Covery", "Gimbo-Covery-Setup-v1.2.1.exe")]
     [InlineData("Gimbo-Audioman", "Gimbo-Audioman-Setup-v1.3.2.exe")]
+    [InlineData("Gimbo-Shot", "Gimbo-Shot-Setup-v1.1.0.exe")]
     [InlineData("Gimbo-Locker", "Gimbo-Locker-Setup-v1.2.2.exe")]
     [InlineData("Gimbo-Stats", "GimboStats-Setup-3.5.5-x64.exe")]
     [InlineData("GUI-for-IPBan", "GUI-for-IPBan-Setup-v1.1.3.exe")]
@@ -285,6 +286,7 @@ public class CatalogTests
     [InlineData("Gimbo-Defragger", "Gimbo-Defragger-v3.0.6.zip")]
     [InlineData("Gimbo-Wall", "Gimbo-Wall-v3.2.1-Portable-win-x64.zip")]
     [InlineData("Gimbo-Viewer", "Gimbo-Viewer-v1.1.0-Portable-win-x64.zip")]
+    [InlineData("Gimbo-Shot", "Gimbo-Shot-v1.1.0.zip")]
     [InlineData("Gimbo-Locker", "Gimbo-Locker-v1.2.2-Portable-win-x64.zip")]
     [InlineData("Gimbo-Stats", "GimboStats-3.5.5-x64.zip")]
     [InlineData("GUI-for-IPBan", "GUI-for-IPBan-v1.1.3.zip")]
@@ -303,6 +305,7 @@ public class CatalogTests
     [InlineData("Gimbo-Gallery", "Gimbo-Gallery-2.33.1.apk")]
     [InlineData("Gimbo-Air", "Gimbo-Air-v1.4.0.apk")]
     [InlineData("Gimbo-Home", "Gimbo-Home-v1.6.3.apk")]
+    [InlineData("Gimbo-Weather", "Gimbo-Weather-v0.1.0.apk")]
     [InlineData("Gimbo-Auth", "Gimbo-Auth-v0.1.8.apk")]
     [InlineData("WiFi-Disabler", "WiFi-Disabler-v1.2.0.apk")]
     [InlineData("Gimbo-Launcher", "Gimbo-Launcher-v2.1.10.apk")]
@@ -987,6 +990,7 @@ public class LiveTests
     [InlineData("Gimbo-Covery")]
     [InlineData("Gimbo-Stats")]
     [InlineData("Materialmanager")]
+    [InlineData("Gimbo-Shot")]
     public async Task RealReleaseIsSigned(string repo)
     {
         using var http = ReleaseClient.CreateHttp("test");
@@ -1040,6 +1044,7 @@ public class LiveTests
 
     [SkippableTheory]
     [InlineData("Gimbo-Home")]
+    [InlineData("Gimbo-Weather")]
     [InlineData("FACommands")]
     public async Task RealExtraIsFound(string repo)
     {

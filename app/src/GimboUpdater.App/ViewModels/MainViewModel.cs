@@ -552,7 +552,7 @@ public sealed partial class MainViewModel : ObservableObject
             item.Cancel = null;
             item.UserWait = item.State == ItemState.Waiting && userWait;
             // für das Update geschlossen: wieder starten, auch wenn es nicht geklappt hat
-            if (item.RestartAfter && !Running.Is(item.Info, item.Installed)) item.OpenCommand.Execute(null);
+            if (item.RestartAfter && !Running.Is(item.Info, item.Installed)) item.Restart();
             item.RestartAfter = false;
             item.Refresh();
             _installLock.Release();

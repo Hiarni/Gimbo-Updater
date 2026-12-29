@@ -205,10 +205,15 @@ public sealed partial class AppItem : ObservableObject
     };
 
     [RelayCommand]
-    private void Open()
+    private void Open() => Start("");
+
+    /// <summary>Nach einem Update wieder starten, dort wo die App vorher saß.</summary>
+    public void Restart() => Start(Info.RestartArgs);
+
+    private void Start(string args)
     {
         if (Installed?.Exe is not { } exe || !File.Exists(exe)) return;
-        try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true }); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }
 

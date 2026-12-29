@@ -30,6 +30,9 @@ public sealed record AppInfo(
 
     /// <summary>Regex für die portable ZIP unter den Release-Dateien (leer: keine).</summary>
     public string PortablePattern { get; init; } = "";
+
+    /// <summary>Parameter beim Wiederstarten nach einem Update: Apps, die nur im Infobereich sitzen, öffnen sonst ihre Einstellungen.</summary>
+    public string RestartArgs { get; init; } = "";
 }
 
 public static class Catalog
@@ -61,11 +64,13 @@ public static class Catalog
         Inno("Gimbo-Viewer", "Gimbo Viewer", "Gimbo Viewer", "6F1C2B7E-3D4A-4E8B-9C2F-6A7B8C9D0E1F", ["GimboViewer.exe"], false,
             "Bilder, Videos und Musik in einem schlanken, sehr schnellen Fenster.", "Pictures, videos and music in one lean, very fast window.", "#D2467D"),
         Inno("Gimbo-Air", "Gimbo Air", "Gimbo Air", "BD2D938E-61DB-44A1-9D2D-66B7B7E4F171", ["Gimbo Air.exe"], false,
-            "Ein Ordner am PC und am Handy, nur im eigenen WLAN.", "One folder on PC and phone, only on your own Wi-Fi.", "#3CB0D2"),
+            "Ein Ordner am PC und am Handy, nur im eigenen WLAN.", "One folder on PC and phone, only on your own Wi-Fi.", "#3CB0D2") with { RestartArgs = "--tray" },
         Inno("Gimbo-Covery", "Gimbo Covery", "Gimbo Covery", "75A89F7C-1CC6-4609-8A55-E4E414F1069E", ["Gimbo Covery.exe"], true,
             "Holt gelöschte Dateien von Laufwerken, Speicherkarten und Handys zurück.", "Brings back deleted files from drives, memory cards and phones.", "#FF8A6E"),
         Inno("Gimbo-Audioman", "Gimbo Audioman", "Gimbo Audioman", "6C6D0022-A522-4F8C-B35D-AD8BD45243D4", ["Gimbo Audioman.exe"], false,
             "Räumt Musiksammlungen auf: Tags, Cover, Namen und Formate.", "Tidies up music collections: tags, covers, names and formats.", "#88BD25"),
+        Inno("Gimbo-Shot", "Gimbo Shot", "Gimbo Shot", "B7F2F802-D71F-40CD-AC55-5D2B8859C2E8", ["Gimbo Shot.exe"], false,
+            "Nimmt den Bildschirm als Bild oder Video auf, mit Editor und Texterkennung.", "Captures your screen as image or video, with editor and text recognition.", "#C8794C") with { RestartArgs = "--tray" },
         Inno("Gimbo-Locker", "Gimbo Locker", "Gimbo Locker", "B5CD794F-32BE-450D-A795-47A73BE1A9D8", ["GimboLocker.exe"], true,
             "Sperrt BitLocker-Laufwerke mit einem Klick.", "Locks BitLocker drives with one click.", "#96A6BD"),
         new("Gimbo-Stats", "Gimbo Stats", "Gimbo Stats", "GimboStats", ["GimboStats.exe"], @"^GimboStats-Setup-\d+\.\d+\.\d+-x64\.exe$", "/verysilent", false,

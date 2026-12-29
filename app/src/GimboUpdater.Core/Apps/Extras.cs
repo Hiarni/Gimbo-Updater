@@ -46,6 +46,8 @@ public static class Extras
             "Das Gegenstück zu Gimbo Air am PC.", "The counterpart to Gimbo Air on your PC.", "Gimbo-Air-Android"),
         new("Gimbo-Home", "Gimbo Home", "Gimbo Home", ExtraGroup.Android, @"^Gimbo-Home-v\d+\.\d+\.\d+\.apk$",
             "Schlanker Launcher ohne Werbung und Konto.", "Lean launcher, no ads, no account.", "Gimbo-Home"),
+        new("Gimbo-Weather", "Gimbo Weather", "Gimbo Weather", ExtraGroup.Android, @"^Gimbo-Weather-v\d+\.\d+\.\d+\.apk$",
+            "Wetter mit Radar, Stürmen und Widgets.", "Weather with radar, storms and widgets.", "Gimbo-Weather"),
         new("Gimbo-Auth", "Gimbo Auth", "Gimbo Auth", ExtraGroup.Android, @"^Gimbo-Auth-v\d+\.\d+\.\d+\.apk$",
             "Zwei-Faktor-Codes, verschlüsselt und offline.", "Two-factor codes, encrypted and offline.", "Gimbo-Auth"),
         new("WiFi-Disabler", "WiFi-Disabler", "WiFi-Disabler", ExtraGroup.Android, @"^WiFi-Disabler-v\d+\.\d+\.\d+\.apk$",

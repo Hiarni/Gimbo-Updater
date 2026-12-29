@@ -130,6 +130,7 @@ internal static class Screenshots
         Set("Gimbo-Updater", App.VersionText, App.VersionText, 0, true);
         Set("Gimbo-Covery", null, "1.0.2", 0, true);
         Set("Gimbo-Audioman", null, "1.0.1", 0, false);
+        Set("Gimbo-Shot", null, "1.1.0", 0, false);
         Set("Gimbo-Locker", null, "1.1.0", 0, true);
         Set("Gimbo-Stats", null, "2.4.0", 0, false);
         Set("GUI-for-IPBan", null, "1.5.0", 0, true);
@@ -138,7 +139,7 @@ internal static class Screenshots
         // weitere Downloads wie auf GitHub
         foreach (var (repo, version, signed) in new (string, string?, bool)[]
                  {
-                     ("Gimbo-Calendar", "2.34.0", false), ("Gimbo-Gallery", "2.33.1", false), ("Gimbo-Air", "1.4.0", true), ("Gimbo-Home", "1.6.3", true),
+                     ("Gimbo-Calendar", "2.34.0", false), ("Gimbo-Gallery", "2.33.1", false), ("Gimbo-Air", "1.4.0", true), ("Gimbo-Home", "1.6.3", true), ("Gimbo-Weather", "0.1.0", true),
                      ("Gimbo-Auth", "0.1.8", true), ("WiFi-Disabler", "1.2.0", false), ("Gimbo-Launcher", "2.1.10", true), ("Ephyro", "0.7.0", true),
                      ("Rainmeter-Sonder", "26.12.17", false), ("GMod-Server-Sounds", "1.2.0", false), ("FACommands", null, false),
                  })
