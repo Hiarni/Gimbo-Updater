@@ -12,6 +12,13 @@
 
 </div>
 
+## 1.6.0
+
+- Gimbo Start ist dabei: ein eigenes Startmenü für Windows 11; installieren, aktualisieren und als portable ZIP laden wie bei den anderen Apps
+- Steam Art Manager ist dabei: Cover, Hintergründe, Logos und Symbole für die Steam-Bibliothek; Gimbo Updater installiert dafür jetzt auch MSI-Pakete still und lässt das Programm in seinem Ordner
+- Green Curve ist dabei: Spannungs- und Taktkurve von NVIDIA-Grafikkarten anpassen, auch als portable Version
+- FluentBird steht unter „Mehr von Hiarni“: Thunderbird im Look von Windows 11, zum Herunterladen
+
 ## 1.5.2
 
 - Gimbo Shot ist dabei: Bildschirm als Bild oder Video aufnehmen, mit Editor und Texterkennung; installieren, aktualisieren und als portable ZIP laden wie bei den anderen Apps

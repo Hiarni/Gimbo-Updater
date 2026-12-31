@@ -54,7 +54,8 @@ public static class Installer
     /// <param name="elevate">Mit UAC-Abfrage (App unter „Programme“, ohne Admin-Aufgabe).</param>
     public static async Task<int> RunSilentAsync(AppInfo app, Release release, string setup, string extraArgs, bool elevate, CancellationToken ct = default)
     {
-        var psi = new ProcessStartInfo(setup, (app.SilentArgs + " " + extraArgs).Trim()) { WorkingDirectory = Path.GetDirectoryName(setup)! };
+        var args = (app.SilentArgs + " " + extraArgs).Trim();
+        var psi = new ProcessStartInfo(setup, args) { WorkingDirectory = Path.GetDirectoryName(setup)! };
         if (elevate)
         {
             psi.UseShellExecute = true;
@@ -65,10 +66,29 @@ public static class Installer
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
         }
+        if (app.Msi) return await RunMsiAsync(release, setup, psi, args, Detector.Find(app)?.Folder, TimeSpan.FromMinutes(15), ct).ConfigureAwait(false);
         using var p = await StartVerifiedAsync(release, setup, psi, ct).ConfigureAwait(false);
         await WaitAsync(p, TimeSpan.FromMinutes(15), ct).ConfigureAwait(false);
         return p.ExitCode;
     }
+
+    /// <summary>
+    /// Führt ein MSI-Paket mit Windows Installer aus. Der öffnet die Datei erst nach dem Start selbst, darum bleibt sie bis zum Ende gesperrt.
+    /// </summary>
+    /// <param name="folder">Vorhandener Programmordner: das Paket merkt ihn sich nur im Konto des Benutzers, die Admin-Aufgabe (SYSTEM) fände ihn nicht.</param>
+    private static async Task<int> RunMsiAsync(Release release, string setup, ProcessStartInfo psi, string args, string? folder, TimeSpan limit, CancellationToken ct)
+    {
+        await using var file = await LockVerifiedAsync(release, setup, ct).ConfigureAwait(false);
+        psi.FileName = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+        psi.WorkingDirectory = Environment.SystemDirectory;
+        psi.Arguments = MsiArguments(FinalPath(file.SafeFileHandle), args, folder);
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Setup did not start");
+        await WaitAsync(p, limit, ct).ConfigureAwait(false);
+        return p.ExitCode is 3010 ? 0 : p.ExitCode; // 3010: installiert, ein Neustart räumt noch auf
+    }
+
+    internal static string MsiArguments(string file, string args, string? folder) =>
+        ($"/i \"{file}\" {args}" + (folder is { Length: > 0 } ? $" INSTALLDIR=\"{folder.TrimEnd('\\')}\"" : "")).Trim();
 
     /// <summary>Wartet auf das Setup. Zu lange ist ein Fehler, kein Abbruch: nur <paramref name="ct"/> bricht ab.</summary>
     internal static async Task WaitAsync(Process p, TimeSpan limit, CancellationToken ct)
@@ -86,8 +106,9 @@ public static class Installer
     }
 
     /// <summary>Neue App: Setup mit seinen Fenstern (es fragt selbst nach Adminrechten, wenn es sie braucht).</summary>
-    public static async Task<int> RunInteractiveAsync(Release release, string setup, CancellationToken ct = default)
+    public static async Task<int> RunInteractiveAsync(AppInfo app, Release release, string setup, CancellationToken ct = default)
     {
+        if (app.Msi) return await RunMsiAsync(release, setup, new ProcessStartInfo { UseShellExecute = false }, "", null, Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
         using var p = await StartVerifiedAsync(release, setup, new ProcessStartInfo(setup) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(setup)! }, ct)
             .ConfigureAwait(false);
         await p.WaitForExitAsync(ct).ConfigureAwait(false);

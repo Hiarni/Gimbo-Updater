@@ -4,7 +4,7 @@ namespace GimboUpdater.Core.Apps;
 
 /// <summary>Eine Gimbo-App für Windows, wie sie installiert wird und wo ihre Releases liegen.</summary>
 /// <param name="Repo">GitHub-Repo unter <see cref="Owner"/>; dient auch als Kennung in Einstellungen und Aufträgen.</param>
-/// <param name="UninstallKey">Unterschlüssel unter …\Uninstall (Inno: „{AppId}_is1“).</param>
+/// <param name="UninstallKey">Unterschlüssel unter …\Uninstall (Inno: „{AppId}_is1“; MSI: Anzeigename, siehe <see cref="Msi"/>).</param>
 /// <param name="ExeNames">Name der EXE im Programmordner, ältere Namen danach.</param>
 /// <param name="SetupPattern">Regex für das Setup unter den Release-Dateien.</param>
 /// <param name="SilentArgs">Parameter für ein stilles Update mit dem Setup.</param>
@@ -33,6 +33,12 @@ public sealed record AppInfo(
 
     /// <summary>Parameter beim Wiederstarten nach einem Update: Apps, die nur im Infobereich sitzen, öffnen sonst ihre Einstellungen.</summary>
     public string RestartArgs { get; init; } = "";
+
+    /// <summary>
+    /// Setup ist ein MSI-Paket: Windows Installer führt es aus, und sein Eintrag unter …\Uninstall heißt mit jeder Version anders
+    /// (ProductCode). Gesucht wird er deshalb über den Anzeigenamen in <see cref="UninstallKey"/>.
+    /// </summary>
+    public bool Msi { get; init; }
 }
 
 public static class Catalog
@@ -71,6 +77,8 @@ public static class Catalog
             "Räumt Musiksammlungen auf: Tags, Cover, Namen und Formate.", "Tidies up music collections: tags, covers, names and formats.", "#88BD25"),
         Inno("Gimbo-Shot", "Gimbo Shot", "Gimbo Shot", "B7F2F802-D71F-40CD-AC55-5D2B8859C2E8", ["Gimbo Shot.exe"], false,
             "Nimmt den Bildschirm als Bild oder Video auf, mit Editor und Texterkennung.", "Captures your screen as image or video, with editor and text recognition.", "#C8794C") with { RestartArgs = "--tray" },
+        Inno("Gimbo-Start", "Gimbo Start", "Gimbo Start", "B7C41E52-90D3-4F6A-8E1B-3A5D72C9F014", ["GimboStart.exe"], false,
+            "Eigenes Startmenü für Windows 11 mit eigenem Symbol auf der Taskleiste.", "A start menu of its own for Windows 11, with its own taskbar icon.", "#C8963C") with { RestartArgs = "--autostart" },
         Inno("Gimbo-Locker", "Gimbo Locker", "Gimbo Locker", "B5CD794F-32BE-450D-A795-47A73BE1A9D8", ["GimboLocker.exe"], true,
             "Sperrt BitLocker-Laufwerke mit einem Klick.", "Locks BitLocker drives with one click.", "#96A6BD"),
         new("Gimbo-Stats", "Gimbo Stats", "Gimbo Stats", "GimboStats", ["GimboStats.exe"], @"^GimboStats-Setup-\d+\.\d+\.\d+-x64\.exe$", "/verysilent", false,
@@ -80,6 +88,12 @@ public static class Catalog
             "Oberfläche für IPBan: sehen, was gesperrt ist, und alles einstellen.", "A front end for IPBan: see what is blocked and set everything up.", "#5B6CFF"),
         Inno("Materialmanager", "Materialmanager", "Materialmanager", "ABC32CDF-0B4E-4544-AD56-6405CECEA11C", ["Materialmanager.exe"], false,
             "Filament, Modelle und Bambu-Lab-Drucker an einem Ort.", "Filament, models and Bambu Lab printers in one place.", "#F2A33A"),
+        new("Steam-Art-Manager", "Steam Art Manager", "Steam Art Manager", "Steam Art Manager", ["steam-art-manager.exe"], @"^Steam\.Art\.Manager_\d+\.\d+\.\d+_x64_en-US\.msi$", "/qn /norestart", true,
+            "Cover, Hintergründe, Logos und Symbole für die Steam-Bibliothek.", "Covers, heroes, logos and icons for your Steam library.", "#1A9FFF")
+            { Msi = true },
+        new("Green-Curve", "Green Curve", "Green Curve", "Green Curve", ["greencurve.exe"], @"^greencurve-\d+\.\d+\.\d+-windows-x64-setup\.exe$", "/S --no-launch", true,
+            "Spannungs- und Taktkurve von NVIDIA-Grafikkarten anpassen.", "Adjust the voltage and clock curve of NVIDIA graphics cards.", "#76B900")
+            { PortablePattern = @"^greencurve-\d+\.\d+\.\d+-windows-x64\.7z$" },
         Inno(SelfRepo, "Gimbo Updater", "Gimbo Updater", "6409ABE4-5BC3-466D-BDD3-4B7094E34768", ["Gimbo Updater.exe"], true,
             "Hält alle Gimbo-Apps auf dem PC aktuell.", "Keeps every Gimbo app on your PC up to date.", "#14B8C4"),
     ];

@@ -49,11 +49,11 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 | **Overview** | A ring with the share of up-to-date apps, every update with the total size, what is installed and the latest installations |
 | **Apps** | Everything in one list, filtered by installed, updates, more for Windows and other devices |
 | **Checking** | At start, then every hour up to once a day; asks GitHub sparingly: first the release feed, which does not count against the GitHub limit, the API only after a change |
-| **Installing** | Automatic, notify only (default) or off; on click one by one or all at once. A running app is only updated once it is closed, **Now** closes it and starts it again afterwards, Gimbo Air and Gimbo Shot quietly in the notification area |
+| **Installing** | Automatic, notify only (default) or off; on click one by one or all at once. A running app is only updated once it is closed, **Now** closes it and starts it again afterwards, Gimbo Air, Gimbo Shot and Gimbo Start quietly in the background |
 | **Per app** | As set, automatic, notify only or ignore; a version can be skipped |
 | **What's new** | Expands at every update, taken from the app's changelog |
 | **New apps** | Windows apps you do not have yet, with a description; **Install** opens their setup |
-| **Portable** | The ZIP button next to each app saves its portable version to “Downloads”, checked against its checksum |
+| **Portable** | The ZIP button next to each app saves its portable version, if there is one, to “Downloads”, checked against its checksum |
 | **More from Hiarni** | A second column under “Apps” with apps for Android, Fire TV and Android TV and with add-ons, to download to “Downloads”; can be turned off in the settings together with the apps that are not installed |
 | **Notification area** | Click shows a card with updates and history, right-click a menu, double-click the window |
 | **Notification** | Briefly bottom right for new versions, once per version, with a button to install; also when an update is done or has failed |
@@ -95,10 +95,13 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 | **[Gimbo Covery](https://github.com/Hiarni/Gimbo-Covery)** | Brings back deleted files from drives, memory cards and phones. |
 | **[Gimbo Audioman](https://github.com/Hiarni/Gimbo-Audioman)** | Tidies up music collections: tags, covers, names and formats. |
 | **[Gimbo Shot](https://github.com/Hiarni/Gimbo-Shot)** | Captures your screen as image or video, with editor and text recognition. |
+| **[Gimbo Start](https://github.com/Hiarni/Gimbo-Start)** | A start menu of its own for Windows 11, with its own taskbar icon. |
 | **[Gimbo Locker](https://github.com/Hiarni/Gimbo-Locker)** | Locks BitLocker drives with one click. |
 | **[Gimbo Stats](https://github.com/Hiarni/Gimbo-Stats)** | CPU, GPU, memory, network and temperatures in your taskbar. |
 | **[GUI for IPBan](https://github.com/Hiarni/GUI-for-IPBan)** | A front end for IPBan: see what is blocked and set everything up. |
 | **[Materialmanager](https://github.com/Hiarni/Materialmanager)** | Filament, models and Bambu Lab printers in one place. |
+| **[Steam Art Manager](https://github.com/Hiarni/Steam-Art-Manager)** | Covers, heroes, logos and icons for your Steam library. |
+| **[Green Curve](https://github.com/Hiarni/Green-Curve)** | Adjust the voltage and clock curve of NVIDIA graphics cards. |
 | **[Gimbo Updater](https://github.com/Hiarni/Gimbo-Updater)** | Keeps every Gimbo app on your PC up to date. |
 
 An app is found through its setup's entry in Windows. Gimbo Updater does not see an app that was only unpacked from a portable ZIP.
@@ -117,6 +120,7 @@ An app is found through its setup's entry in Windows. Gimbo Updater does not see
 | **[Gimbo Launcher](https://github.com/Hiarni/Gimbo-Launcher)** | Fire TV, Android TV | A calm home screen for Fire TV. |
 | **[Ephyro](https://github.com/Hiarni/Ephyro)** | Fire TV, Android TV | Jellyfin on your TV. |
 | **[Sonder for Rainmeter](https://github.com/Hiarni/Rainmeter-Sonder)** | Add-on | Desktop theme with weather, radar and warnings. |
+| **[FluentBird](https://github.com/Hiarni/FluentBird)** | Add-on | Windows 11 look for Thunderbird. |
 | **[GMod Server Sounds](https://github.com/Hiarni/GMod-Server-Sounds)** | Add-on | ULX addon for Garry's Mod. |
 | **[FACommands](https://github.com/Hiarni/FACommands)** | Add-on | Plugin for TShock (Terraria). |
 
@@ -124,7 +128,7 @@ These files are only saved, never opened or installed. Anything without a Gimbo 
 
 ## Apps under “Program Files”
 
-Backup, Defragger, Wall, Covery, Locker, GUI for IPBan and Gimbo Updater itself live under “Program Files” and need administrator rights to update.
+Backup, Defragger, Wall, Covery, Locker, GUI for IPBan, Steam Art Manager, Green Curve and Gimbo Updater itself live under “Program Files” and need administrator rights to update.
 
 For them the setup creates the task `\Gimbo Updater\Admin-Updates`. Gimbo Updater itself runs without administrator rights and only hands the task the **names** of the apps. The task fetches release and file from GitHub itself, checks signature and checksum and installs silently.
 

@@ -58,6 +58,8 @@ public static class Extras
             "Jellyfin auf dem Fernseher.", "Jellyfin on your TV.", "Ephyro"),
         new("Rainmeter-Sonder", "Sonder für Rainmeter", "Sonder for Rainmeter", ExtraGroup.Extension, @"^Sonder-v\d+\.\d+\.\d+\.rmskin$",
             "Desktop-Theme mit Wetter, Radar und Warnungen.", "Desktop theme with weather, radar and warnings.", "Rainmeter-Sonder"),
+        new("FluentBird", "FluentBird", "FluentBird", ExtraGroup.Extension, @"^FluentBird-v\d+\.\d+\.\d+\.zip$",
+            "Thunderbird im Look von Windows 11.", "Windows 11 look for Thunderbird.", "FluentBird"),
         new("GMod-Server-Sounds", "GMod Server Sounds", "GMod Server Sounds", ExtraGroup.Extension, @"^serversounds-\d+\.\d+\.\d+\.zip$",
             "ULX-Addon für Garry's Mod.", "ULX addon for Garry's Mod.", "GMod-Server-Sounds"),
         new("FACommands", "FACommands", "FACommands", ExtraGroup.Extension, @"^FACommands\.dll$",

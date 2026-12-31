@@ -28,17 +28,46 @@ public static class Detector
             try
             {
                 using var root = RegistryKey.OpenBaseKey(hive, view);
-                using var key = root.OpenSubKey(UninstallRoot + app.UninstallKey);
-                if (key is null) continue;
-                string? Get(string name) => key.GetValue(name) as string;
-                if (FromValues(app, Get("DisplayVersion"), Get("InstallLocation"), Get("DisplayIcon"), perMachine, File.Exists, ExeVersion) is { } found)
-                    return found;
+                using var uninstall = root.OpenSubKey(UninstallRoot);
+                if (uninstall is not null && Under(uninstall, app, perMachine) is { } found) return found;
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
             {
             }
         }
         return null;
+    }
+
+    /// <summary>Die App unter einem geöffneten Uninstall-Schlüssel; bei mehreren MSI-Einträgen (Rest einer alten Fassung) der neueste.</summary>
+    internal static Installed? Under(RegistryKey uninstall, AppInfo app, bool perMachine)
+    {
+        if (!app.Msi)
+        {
+            using var key = uninstall.OpenSubKey(app.UninstallKey);
+            return key is null ? null : FromKey(key, app, perMachine);
+        }
+        Installed? best = null;
+        foreach (var name in uninstall.GetSubKeyNames())
+        {
+            if (!Guid.TryParseExact(name, "B", out _)) continue; // MSI-Einträge heißen nach dem ProductCode
+            try
+            {
+                using var key = uninstall.OpenSubKey(name);
+                if (key?.GetValue("WindowsInstaller") is not 1 || key.GetValue("DisplayName") as string != app.UninstallKey) continue;
+                if (FromKey(key, app, perMachine) is { } found && (best is null || found.Version > best.Version)) best = found;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                // Eintrag eines anderen Programms, gesperrt oder gerade gelöscht
+            }
+        }
+        return best;
+    }
+
+    private static Installed? FromKey(RegistryKey key, AppInfo app, bool perMachine)
+    {
+        string? Get(string name) => key.GetValue(name) as string;
+        return FromValues(app, Get("DisplayVersion"), Get("InstallLocation"), Get("DisplayIcon"), perMachine, File.Exists, ExeVersion);
     }
 
     /// <summary>

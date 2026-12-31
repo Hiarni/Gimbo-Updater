@@ -720,7 +720,7 @@ public sealed partial class MainViewModel : ObservableObject
             item.Cancel = null;
             item.ProgressText = "";
             item.State = ItemState.Installing;
-            await Installer.RunInteractiveAsync(release, setup);
+            await Installer.RunInteractiveAsync(item.Info, release, setup);
             item.Installed = Detector.Find(item.Info);
             item.Settle(done: true);
         }

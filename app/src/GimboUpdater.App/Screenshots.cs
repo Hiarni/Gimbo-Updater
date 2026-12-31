@@ -125,23 +125,26 @@ internal static class Screenshots
         Set("Gimbo-Viewer", "1.1.0", "1.2.0", 39_800_000, false,
             de ? "Diashow mit Überblendung" : "Slideshow with crossfade");
         Set("Gimbo-Wall", "3.2.1", "3.2.1", 0, true);
-        Set("Gimbo-Defragger", "3.0.4", "3.0.4", 0, true);
+        Set("Gimbo-Start", "1.0.0", "1.0.0", 0, false);
         Set("Gimbo-Air", "1.2.0", "1.2.0", 0, false);
         Set("Gimbo-Updater", App.VersionText, App.VersionText, 0, true);
         Set("Gimbo-Covery", null, "1.0.2", 0, true);
         Set("Gimbo-Audioman", null, "1.0.1", 0, false);
         Set("Gimbo-Shot", null, "1.1.0", 0, false);
+        Set("Gimbo-Defragger", null, "3.0.4", 0, true);
         Set("Gimbo-Locker", null, "1.1.0", 0, true);
         Set("Gimbo-Stats", null, "2.4.0", 0, false);
         Set("GUI-for-IPBan", null, "1.5.0", 0, true);
         Set("Materialmanager", null, "0.3.1", 0, false);
+        Set("Steam-Art-Manager", null, "3.33.0", 0, true);
+        Set("Green-Curve", null, "0.35.0", 0, true);
 
         // weitere Downloads wie auf GitHub
         foreach (var (repo, version, signed) in new (string, string?, bool)[]
                  {
                      ("Gimbo-Calendar", "2.34.0", false), ("Gimbo-Gallery", "2.33.1", false), ("Gimbo-Air", "1.4.0", true), ("Gimbo-Home", "1.6.3", true), ("Gimbo-Weather", "0.1.0", true),
                      ("Gimbo-Auth", "0.1.8", true), ("WiFi-Disabler", "1.2.0", false), ("Gimbo-Launcher", "2.1.10", true), ("Ephyro", "0.7.0", true),
-                     ("Rainmeter-Sonder", "26.12.17", false), ("GMod-Server-Sounds", "1.2.0", false), ("FACommands", null, false),
+                     ("Rainmeter-Sonder", "26.12.17", false), ("FluentBird", "1.3.2", false), ("GMod-Server-Sounds", "1.2.0", false), ("FACommands", null, false),
                  })
         {
             var e = vm.ExtraItems.First(x => x.Info.Repo == repo);

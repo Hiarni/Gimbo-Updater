@@ -269,16 +269,20 @@ public class CatalogTests
     [InlineData("Gimbo-Covery", "Gimbo-Covery-Setup-v1.2.1.exe")]
     [InlineData("Gimbo-Audioman", "Gimbo-Audioman-Setup-v1.3.2.exe")]
     [InlineData("Gimbo-Shot", "Gimbo-Shot-Setup-v1.1.0.exe")]
+    [InlineData("Gimbo-Start", "Gimbo-Start-Setup-v0.1.0.exe")]
     [InlineData("Gimbo-Locker", "Gimbo-Locker-Setup-v1.2.2.exe")]
     [InlineData("Gimbo-Stats", "GimboStats-Setup-3.5.5-x64.exe")]
     [InlineData("GUI-for-IPBan", "GUI-for-IPBan-Setup-v1.1.3.exe")]
     [InlineData("Materialmanager", "Materialmanager-Setup-v0.3.1.exe")]
+    [InlineData("Steam-Art-Manager", "Steam.Art.Manager_3.33.0_x64_en-US.msi")]
+    [InlineData("Green-Curve", "greencurve-0.34.0-windows-x64-setup.exe")]
     [InlineData("Gimbo-Updater", "Gimbo-Updater-Setup-v0.1.0.exe")]
     public void SetupPatternMatchesRealAssetName(string repo, string asset)
     {
         var app = Catalog.Find(repo)!;
         Assert.Matches(app.SetupPattern, asset);
-        Assert.DoesNotMatch(app.SetupPattern, asset.Replace(".exe", ".zip"));
+        Assert.DoesNotMatch(app.SetupPattern, Path.ChangeExtension(asset, ".zip"));
+        Assert.DoesNotMatch(app.SetupPattern, asset + ".sha256");
     }
 
     [Theory]
@@ -287,10 +291,12 @@ public class CatalogTests
     [InlineData("Gimbo-Wall", "Gimbo-Wall-v3.2.1-Portable-win-x64.zip")]
     [InlineData("Gimbo-Viewer", "Gimbo-Viewer-v1.1.0-Portable-win-x64.zip")]
     [InlineData("Gimbo-Shot", "Gimbo-Shot-v1.1.0.zip")]
+    [InlineData("Gimbo-Start", "Gimbo-Start-v0.1.0-Portable-win-x64.zip")]
     [InlineData("Gimbo-Locker", "Gimbo-Locker-v1.2.2-Portable-win-x64.zip")]
     [InlineData("Gimbo-Stats", "GimboStats-3.5.5-x64.zip")]
     [InlineData("GUI-for-IPBan", "GUI-for-IPBan-v1.1.3.zip")]
     [InlineData("Materialmanager", "Materialmanager-v0.3.1-Portable-win-x64.zip")]
+    [InlineData("Green-Curve", "greencurve-0.34.0-windows-x64.7z")]
     [InlineData("Gimbo-Updater", "Gimbo-Updater-v1.1.0.zip")]
     public void PortablePatternMatchesRealAssetName(string repo, string asset)
     {
@@ -311,6 +317,7 @@ public class CatalogTests
     [InlineData("Gimbo-Launcher", "Gimbo-Launcher-v2.1.10.apk")]
     [InlineData("Ephyro", "Ephyro-v0.7.0.apk")]
     [InlineData("Rainmeter-Sonder", "Sonder-v26.12.17.rmskin")]
+    [InlineData("FluentBird", "FluentBird-v1.3.2.zip")]
     [InlineData("GMod-Server-Sounds", "serversounds-1.2.0.zip")]
     [InlineData("FACommands", "FACommands.dll")]
     public void ExtraPatternMatchesRealAssetName(string repo, string asset)
@@ -347,6 +354,54 @@ public class DetectorTests
     [InlineData("C:\\P\\App.exe,0", "C:\\P\\App.exe")]
     [InlineData("C:\\P\\App.exe", "C:\\P\\App.exe")]
     public void IconPath(string raw, string expected) => Assert.Equal(expected, Detector.IconPath(raw));
+
+    /// <summary>Eigener Zweig unter HKCU statt des echten Uninstall-Schlüssels.</summary>
+    private static void WithKey(Action<Microsoft.Win32.RegistryKey> test)
+    {
+        var path = @"Software\GimboUpdaterTest-" + Guid.NewGuid().ToString("N");
+        using var root = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(path);
+        try { test(root); }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(path); }
+    }
+
+    private static void Entry(Microsoft.Win32.RegistryKey root, string key, string name, string version, int? msi)
+    {
+        using var k = root.CreateSubKey(key);
+        k.SetValue("DisplayName", name);
+        k.SetValue("DisplayVersion", version);
+        k.SetValue("InstallLocation", @"C:\P\" + name + @"\");
+        if (msi is { } m) k.SetValue("WindowsInstaller", m);
+    }
+
+    [Fact]
+    public void FindsMsiByNameWhateverItsProductCode() => WithKey(root =>
+    {
+        var sam = Catalog.Find("Steam-Art-Manager")!;
+        Assert.Null(Detector.Under(root, sam, true));
+        Entry(root, Guid.NewGuid().ToString("B"), "Steam Art Manager Tools", "9.0.0", 1); // anderer Name
+        Entry(root, Guid.NewGuid().ToString("B"), "Steam Art Manager", "9.0.0", null);    // kein MSI
+        Entry(root, "Steam Art Manager", "Steam Art Manager", "9.0.0", 1);                // kein ProductCode
+        Assert.Null(Detector.Under(root, sam, true));
+        Entry(root, Guid.NewGuid().ToString("B"), "Steam Art Manager", "3.34.0", 1);
+        Entry(root, Guid.NewGuid().ToString("B"), "Steam Art Manager", "3.33.0", 1); // Rest einer alten Fassung
+        var i = Detector.Under(root, sam, true)!;
+        Assert.Equal("3.34.0", i.VersionText);
+        Assert.Equal(@"C:\P\Steam Art Manager", i.Folder);
+    });
+
+    [Fact]
+    public void OtherAppsAreFoundByTheirKeyOnly() => WithKey(root =>
+    {
+        Entry(root, Guid.NewGuid().ToString("B"), "Green Curve", "9.0.0", 1);
+        Assert.Null(Detector.Under(root, Catalog.Find("Green-Curve")!, true));
+        Entry(root, "Green Curve", "Green Curve", "0.35.0", null);
+        Assert.Equal("0.35.0", Detector.Under(root, Catalog.Find("Green-Curve")!, true)!.VersionText);
+    });
+
+    [Theory]
+    [InlineData(null, "/i \"C:\\d\\a.msi\" /qn /norestart")]
+    [InlineData(@"D:\Meine Apps\SAM\", "/i \"C:\\d\\a.msi\" /qn /norestart INSTALLDIR=\"D:\\Meine Apps\\SAM\"")]
+    public void MsiKeepsTheFolder(string? folder, string expected) => Assert.Equal(expected, Installer.MsiArguments(@"C:\d\a.msi", "/qn /norestart", folder));
 
     [Fact]
     public void FindsOldExeName()
@@ -991,6 +1046,8 @@ public class LiveTests
     [InlineData("Gimbo-Stats")]
     [InlineData("Materialmanager")]
     [InlineData("Gimbo-Shot")]
+    [InlineData("Gimbo-Start")]
+    [InlineData("Steam-Art-Manager")]
     public async Task RealReleaseIsSigned(string repo)
     {
         using var http = ReleaseClient.CreateHttp("test");
@@ -1006,7 +1063,7 @@ public class LiveTests
         }
         Assert.NotNull(r);
         Assert.True(r!.Signed, $"{repo} {r.VersionText}: {r.AssetName} nicht signiert erkannt");
-        Assert.NotNull(r.Portable);
+        if (Catalog.Find(repo)!.PortablePattern.Length > 0) Assert.NotNull(r.Portable);
     }
 
     /// <summary>Zählt die Abfragen an api.github.com und reicht alles ans echte Netz weiter.</summary>
@@ -1045,6 +1102,7 @@ public class LiveTests
     [SkippableTheory]
     [InlineData("Gimbo-Home")]
     [InlineData("Gimbo-Weather")]
+    [InlineData("FluentBird")]
     [InlineData("FACommands")]
     public async Task RealExtraIsFound(string repo)
     {
