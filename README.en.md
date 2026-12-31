@@ -55,8 +55,8 @@ Finds installed Gimbo apps · checks for updates regularly · installs on click 
 | **New apps** | Windows apps you do not have yet, with a description; **Install** opens their setup |
 | **Portable** | The ZIP button next to each app saves its portable version, if there is one, to “Downloads”, checked against its checksum |
 | **More from Hiarni** | A second column under “Apps” with apps for Android, Fire TV and Android TV and with add-ons, to download to “Downloads”; can be turned off in the settings together with the apps that are not installed |
-| **Notification area** | Click shows a card with updates and history, right-click a menu, double-click the window |
-| **Notification** | Briefly bottom right for new versions, once per version, with a button to install; also when an update is done or has failed |
+| **Notification area** | Click shows a card with updates and history, right-click a menu, double-click the window; starts quietly with Windows if you like |
+| **Notification** | Briefly bottom right for new versions, once per version, with a button to install; also when an update is done or has failed; can be turned off |
 | **Sidebar** | Wide with labels or narrow with icons only, switched in the sidebar or in the settings |
 | **Look** | Light, warm or dark theme, or automatically light and dark like Windows. Window size and position are remembered |
 
@@ -130,7 +130,7 @@ These files are only saved, never opened or installed. Anything without a Gimbo 
 
 Backup, Defragger, Wall, Covery, Locker, GUI for IPBan, Steam Art Manager, Green Curve and Gimbo Updater itself live under “Program Files” and need administrator rights to update.
 
-For them the setup creates the task `\Gimbo Updater\Admin-Updates`. Gimbo Updater itself runs without administrator rights and only hands the task the **names** of the apps. The task fetches release and file from GitHub itself, checks signature and checksum and installs silently.
+For them the setup creates the task `\Gimbo Updater\Admin-Updates`. Gimbo Updater itself runs without administrator rights and only hands the task the **names** of the apps. The task fetches release and file from GitHub itself, checks signature and checksum and installs silently. If the task is ever missing, **Settings → Updates → Set up** creates it again.
 
 Without the task (portable ZIP) Windows asks on every such update, so “Automatic” does not install these apps by itself then but only reports them.
 

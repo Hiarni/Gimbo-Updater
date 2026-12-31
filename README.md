@@ -55,8 +55,8 @@ Findet installierte Gimbo-Apps · sucht regelmäßig nach Updates · installiert
 | **Neue Apps** | Nicht installierte Apps für Windows mit Beschreibung; **Installieren** öffnet deren Setup |
 | **Portabel** | Der ZIP-Knopf neben jeder App speichert ihre portable Version in „Downloads“, falls es eine gibt, geprüft gegen die Prüfsumme |
 | **Mehr von Hiarni** | Zweite Spalte unter „Apps“ mit Apps für Android, Fire TV und Android TV und mit Erweiterungen, zum Herunterladen nach „Downloads“; samt den nicht installierten Apps in den Einstellungen abschaltbar |
-| **Infobereich** | Klick zeigt eine Karte mit Updates und dem Verlauf, Rechtsklick ein Menü, Doppelklick das Fenster |
-| **Meldung** | Kurz unten rechts bei neuen Versionen, je Version einmal, mit Knopf zum Installieren; auch wenn ein Update fertig oder fehlgeschlagen ist |
+| **Infobereich** | Klick zeigt eine Karte mit Updates und dem Verlauf, Rechtsklick ein Menü, Doppelklick das Fenster; startet auf Wunsch still mit Windows |
+| **Meldung** | Kurz unten rechts bei neuen Versionen, je Version einmal, mit Knopf zum Installieren; auch wenn ein Update fertig oder fehlgeschlagen ist; abschaltbar |
 | **Seitenleiste** | Breit mit Beschriftung oder schmal nur mit Symbolen, umschaltbar in der Leiste und in den Einstellungen |
 | **Aussehen** | Design Hell, Warm oder Dunkel, oder automatisch hell und dunkel wie Windows. Fenstergröße und Lage werden gemerkt |
 
@@ -130,7 +130,7 @@ Diese Dateien werden nur gespeichert, nie geöffnet oder installiert. Was keine 
 
 Backup, Defragger, Wall, Covery, Locker, GUI für IPBan, Steam Art Manager, Green Curve und Gimbo Updater selbst liegen unter „Programme“ und brauchen für ein Update Adminrechte.
 
-Das Setup legt dafür die Aufgabe `\Gimbo Updater\Admin-Updates` an. Gimbo Updater selbst läuft ohne Adminrechte und legt in der Aufgabe nur die **Namen** der Apps ab. Die Aufgabe holt Release und Datei selbst von GitHub, prüft Signatur und Prüfsumme und installiert still.
+Das Setup legt dafür die Aufgabe `\Gimbo Updater\Admin-Updates` an. Gimbo Updater selbst läuft ohne Adminrechte und legt in der Aufgabe nur die **Namen** der Apps ab. Die Aufgabe holt Release und Datei selbst von GitHub, prüft Signatur und Prüfsumme und installiert still. Fehlt die Aufgabe einmal, legt sie **Einstellungen → Updates → Einrichten** wieder an.
 
 Ohne die Aufgabe (portable ZIP) fragt Windows bei jedem solchen Update nach, darum installiert „Automatisch“ diese Apps dann nicht von selbst, sondern meldet sie nur.
 
